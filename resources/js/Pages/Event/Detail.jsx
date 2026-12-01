@@ -224,7 +224,13 @@ export default function EventDetail({
 
     return (
         <>
-            <Head title={`${event.title} - Hajirin`} />
+            <Head title={`${event.title} | Hajirin`}>
+                <meta
+                    head-key="description"
+                    name="description"
+                    content={`${event.date} di ${event.location}. ${event.price === 'Gratis' ? 'Tiket Gratis' : `Mulai ${event.price}`}. Pesan e-tiket resmi di Hajirin.`}
+                />
+            </Head>
 
             {toastMessage && (
                 <div

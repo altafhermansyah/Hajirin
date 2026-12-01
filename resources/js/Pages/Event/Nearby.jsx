@@ -189,7 +189,23 @@ export default function Nearby({
 
     return (
         <>
-            <Head title={`Event Terdekat di ${selectedCity} - Hajirin`} />
+            <Head
+                title={
+                    selectedCity === 'Semua Kota'
+                        ? 'Event Terdekat di Indonesia | Hajirin'
+                        : `Event Terdekat di ${selectedCity} | Hajirin`
+                }
+            >
+                <meta
+                    head-key="description"
+                    name="description"
+                    content={
+                        selectedCity === 'Semua Kota'
+                            ? 'Temukan event, konser, workshop, dan seminar terdekat di kotamu dan pesan e-tiket QR resmi di Hajirin.'
+                            : `Temukan jadwal acara dan konser terdekat di ${selectedCity}. Pesan e-tiket resmi secara aman melalui Hajirin.`
+                    }
+                />
+            </Head>
 
             <UserLayout
                 auth={auth}

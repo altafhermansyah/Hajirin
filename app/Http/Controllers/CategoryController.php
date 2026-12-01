@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Support\Seo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -94,6 +95,8 @@ class CategoryController extends Controller
             'initialCategorySlug' => $matchedCategory?->slug ?? 'semua',
             'events' => $events,
             'bookmarkedEventIds' => $bookmarkedEventIds,
+        ])->withViewData([
+            'seo' => Seo::forCategory($matchedCategory, $events),
         ]);
     }
 }

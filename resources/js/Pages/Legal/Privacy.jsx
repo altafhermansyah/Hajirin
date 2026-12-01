@@ -16,7 +16,13 @@ const PRIVACY_SECTIONS = [
 export default function Privacy({ auth }) {
     return (
         <>
-            <Head title="Kebijakan Privasi - Hajirin" />
+            <Head title="Kebijakan Privasi | Hajirin">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Kebijakan privasi Hajirin mengenai pengumpulan, penyimpanan, ekspor, dan penghapusan data pribadi pengguna sesuai ketentuan UU PDP Indonesia."
+                />
+            </Head>
 
             <UserLayout auth={auth} className="bg-[#F8FAFC] text-slate-800">
 

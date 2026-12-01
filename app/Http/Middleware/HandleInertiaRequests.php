@@ -120,15 +120,22 @@ class HandleInertiaRequests extends Middleware
             ->orderByDesc('created_at')
             ->limit(15)
             ->get(['id', 'type', 'title', 'message', 'action_url', 'read_at', 'created_at'])
-            ->map(fn (object $item): array => [
-                'id' => $item->id,
-                'type' => $item->type,
-                'title' => $item->title,
-                'message' => $item->message,
-                'actionUrl' => $item->action_url,
-                'isRead' => $item->read_at !== null,
-                'timeAgo' => Carbon::parse($item->created_at)->locale('id')->diffForHumans(),
-            ])
+            ->map(function (object $item): array {
+                $createdAt = Carbon::parse($item->created_at)
+                    ->timezone(config('app.timezone'))
+                    ->locale('id');
+
+                return [
+                    'id' => $item->id,
+                    'type' => $item->type,
+                    'title' => $item->title,
+                    'message' => $item->message,
+                    'actionUrl' => $item->action_url,
+                    'isRead' => $item->read_at !== null,
+                    'timeAgo' => $createdAt->diffForHumans(),
+                    'createdAtFormatted' => $createdAt->translatedFormat('d M Y, H:i').' WIB',
+                ];
+            })
             ->values()
             ->all();
 

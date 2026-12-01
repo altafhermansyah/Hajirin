@@ -399,6 +399,7 @@ class UserProfileController extends Controller
                 $user->forceFill([
                     'name' => 'Pengguna Terhapus',
                     'email' => $anonymizedEmail,
+                    'google_id' => null,
                     'phone' => null,
                     'avatar_path' => null,
                     'password' => Hash::make(Str::random(40)),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Seo;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -182,6 +183,8 @@ class EventController extends Controller
             'eventSlug' => $slug,
             'relatedEvents' => $relatedEvents,
             'isBookmarked' => $isBookmarked,
+        ])->withViewData([
+            'seo' => Seo::forEvent($event, $ticketsData, $formattedDate),
         ]);
     }
 
@@ -302,6 +305,8 @@ class EventController extends Controller
             'searchQuery' => $search,
             'availableCities' => $availableCities,
             'bookmarkedEventIds' => $bookmarkedEventIds,
+        ])->withViewData([
+            'seo' => Seo::forNearby($selectedCity, $events),
         ]);
     }
 }

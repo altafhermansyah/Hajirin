@@ -95,6 +95,18 @@ class EventSeeder extends Seeder
         }
 
         $categories = DB::table('categories')->pluck('id', 'slug');
+        $baseDay = Carbon::now('Asia/Jakarta')->startOfDay();
+        $schedule = static fn (
+            int $daysFromNow,
+            int $startHour,
+            int $startMinute,
+            int $endHour,
+            int $endMinute,
+            int $durationDays = 0,
+        ): array => [
+            'starts_at' => $baseDay->copy()->addDays($daysFromNow)->setTime($startHour, $startMinute)->format('Y-m-d H:i:sP'),
+            'ends_at' => $baseDay->copy()->addDays($daysFromNow + $durationDays)->setTime($endHour, $endMinute)->format('Y-m-d H:i:sP'),
+        ];
 
         $eventsData = [
             [
@@ -102,13 +114,12 @@ class EventSeeder extends Seeder
                 'category_id' => $categories['seminar'] ?? 1,
                 'title' => 'Indonesia Tech Conference 2026: The Future of AI & Engineering',
                 'slug' => 'indonesia-tech-conference-2026',
-                'description' => "Indonesia Tech Conference 2026 adalah konferensi teknologi tahunan terbesar yang menyatukan lebih dari 500 praktisi software engineering, arsitek cloud, peneliti AI, dan pemimpin industri teknologi terkemuka.\n\nHighlight Acara:\nâ€¢ Keynote speech eksklusif mengenai penerapan Large Language Model di ekosistem enterprise.\nâ€¢ Panel diskusi interaktif bersama para tech lead startup unicorn.\nâ€¢ Hands-on workshop arsitektur scalable cloud & DevOps.\nâ€¢ Sesi networking berjejaring bersama komunitas talenta digital dan investor.",
+                'description' => "Indonesia Tech Conference 2026 adalah konferensi teknologi tahunan terbesar yang menyatukan lebih dari 500 praktisi software engineering, arsitek cloud, peneliti AI, dan pemimpin industri teknologi terkemuka.\n\nHighlight Acara:\n• Keynote speech eksklusif mengenai penerapan Large Language Model di ekosistem enterprise.\n• Panel diskusi interaktif bersama para tech lead startup unicorn.\n• Hands-on workshop arsitektur scalable cloud & DevOps.\n• Sesi networking berjejaring bersama komunitas talenta digital dan investor.",
                 'event_type' => 'OFFLINE',
                 'venue_name' => 'ICE BSD Hall 1, Tangerang',
                 'address' => 'Jl. BSD Grand Boulevard No.1, Pagedangan, Tangerang, Banten 15339',
                 'online_url' => null,
-                'starts_at' => '2026-10-24 09:00:00+07',
-                'ends_at' => '2026-10-24 17:00:00+07',
+                ...$schedule(10, 9, 0, 17, 0),
                 'banner_path' => '/images/events/tech_hero.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -137,13 +148,12 @@ class EventSeeder extends Seeder
                 'category_id' => $categories['workshop'] ?? 1,
                 'title' => 'Creative Design & Typography Workshop 2026',
                 'slug' => 'creative-design-typography-workshop-2026',
-                'description' => "Eksplorasi estetika tipografi modern dan visual identity branding bersama para desainer grafis ternama di Indonesia.\n\nYang dipelajari:\nâ€¢ Konstruksi huruf dan grid system tipografi profesional.\nâ€¢ Eksperimen tipografi kinetik untuk UI/UX & media digital.\nâ€¢ Mentoring portfolio langsung dari creative director agency global.",
+                'description' => "Eksplorasi estetika tipografi modern dan visual identity branding bersama para desainer grafis ternama di Indonesia.\n\nYang dipelajari:\n• Konstruksi huruf dan grid system tipografi profesional.\n• Eksperimen tipografi kinetik untuk UI/UX & media digital.\n• Mentoring portfolio langsung dari creative director agency global.",
                 'event_type' => 'OFFLINE',
                 'venue_name' => 'Margo City Convention Hall, Bandung',
                 'address' => 'Jl. Margonda No. 358, Sukajadi, Bandung, Jawa Barat',
                 'online_url' => null,
-                'starts_at' => '2026-10-25 10:00:00+07',
-                'ends_at' => '2026-10-25 16:30:00+07',
+                ...$schedule(12, 10, 0, 16, 30),
                 'banner_path' => '/images/events/design_hero.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -166,13 +176,12 @@ class EventSeeder extends Seeder
                 'category_id' => $categories['olahraga'] ?? 1,
                 'title' => 'Jakarta Sunrise Marathon 2026: Run for Green Planet',
                 'slug' => 'jakarta-sunrise-marathon-2026',
-                'description' => "Rasakan sensasi berlari menyambut fajar di jalanan protokol ibu kota Jakarta tanpa polusi. Setiap kilometer yang ditempuh akan didonasikan untuk penanaman pohon mangrove di pesisir utara pulau Jawa.\n\nKategori Lari:\nâ€¢ 5K Fun Run\nâ€¢ 10K Challenge\nâ€¢ 21K Half Marathon",
+                'description' => "Rasakan sensasi berlari menyambut fajar di jalanan protokol ibu kota Jakarta tanpa polusi. Setiap kilometer yang ditempuh akan didonasikan untuk penanaman pohon mangrove di pesisir utara pulau Jawa.\n\nKategori Lari:\n• 5K Fun Run\n• 10K Challenge\n• 21K Half Marathon",
                 'event_type' => 'OFFLINE',
                 'venue_name' => 'Plaza FX Sudirman, Jakarta',
                 'address' => 'Jl. Jenderal Sudirman Pintu Satu Senayan, Gelora, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-11-01 05:30:00+07',
-                'ends_at' => '2026-11-01 10:00:00+07',
+                ...$schedule(15, 5, 30, 10, 0),
                 'banner_path' => '/images/events/marathon_hero.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -200,8 +209,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Campus Center Amphitheater, Jakarta',
                 'address' => 'Komplek UI Salemba, Jakarta Pusat, DKI Jakarta',
                 'online_url' => null,
-                'starts_at' => '2026-11-30 16:00:00+07',
-                'ends_at' => '2026-11-30 23:00:00+07',
+                ...$schedule(18, 16, 0, 23, 0),
                 'banner_path' => '/images/events/soundscapes.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -229,8 +237,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Stadion Madya GBK, Senayan, Jakarta',
                 'address' => 'Gelora Bung Karno Sport Complex, Senayan, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-10-18 13:00:00+07',
-                'ends_at' => '2026-10-18 23:00:00+07',
+                ...$schedule(21, 13, 0, 23, 0),
                 'banner_path' => '/images/events/hero_festival.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -258,8 +265,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'JCC Senayan, Jakarta',
                 'address' => 'Jl. Gatot Subroto, Senayan, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-11-14 09:00:00+07',
-                'ends_at' => '2026-11-15 17:00:00+07',
+                ...$schedule(24, 9, 0, 17, 0, 1),
                 'banner_path' => '/images/events/startup.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -281,8 +287,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Bari Bintaro, Jakarta',
                 'address' => 'Kawasan Komersial Bintaro, Jakarta Selatan',
                 'online_url' => null,
-                'starts_at' => '2026-11-21 18:30:00+07',
-                'ends_at' => '2026-11-21 22:30:00+07',
+                ...$schedule(27, 18, 30, 22, 30),
                 'banner_path' => '/images/events/nusantara-indie.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -304,8 +309,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Cilandak Town Square, Jakarta',
                 'address' => 'Jl. TB Simatupang Kav. 17, Cilandak, Jakarta Selatan',
                 'online_url' => null,
-                'starts_at' => '2026-11-28 09:30:00+07',
-                'ends_at' => '2026-11-28 16:00:00+07',
+                ...$schedule(30, 9, 30, 16, 0),
                 'banner_path' => '/images/events/ai-product.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -327,8 +331,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Margo City, Bandung',
                 'address' => 'Jl. Ir. H. Juanda No. 120, Dago, Bandung',
                 'online_url' => null,
-                'starts_at' => '2026-12-05 10:00:00+07',
-                'ends_at' => '2026-12-05 20:00:00+07',
+                ...$schedule(33, 10, 0, 20, 0),
                 'banner_path' => '/images/events/bandung-creative.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -350,8 +353,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Senayan, Jakarta',
                 'address' => 'Kawasan Senayan, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-10-21 14:00:00+07',
-                'ends_at' => '2026-10-21 18:00:00+07',
+                ...$schedule(3, 14, 0, 18, 0),
                 'banner_path' => '/images/events/startup.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -373,8 +375,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Museum Nasional, Jakarta',
                 'address' => 'Jl. Medan Merdeka Barat No.12, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-10-24 10:00:00+07',
-                'ends_at' => '2026-10-24 18:00:00+07',
+                ...$schedule(5, 10, 0, 18, 0),
                 'banner_path' => '/images/events/nusantara-indie.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -396,8 +397,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'GBK Area, Jakarta Selatan',
                 'address' => 'Gelora Bung Karno, Senayan, Jakarta Selatan',
                 'online_url' => null,
-                'starts_at' => '2026-10-24 15:00:00+07',
-                'ends_at' => '2026-10-24 21:00:00+07',
+                ...$schedule(6, 15, 0, 21, 0),
                 'banner_path' => '/images/events/bandung-creative.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -419,8 +419,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Menara BTPN, Mega Kuningan',
                 'address' => 'Jl. Dr. Ide Anak Agung Gde Agung Kav 5.5, Kuningan, Jakarta Selatan',
                 'online_url' => null,
-                'starts_at' => '2026-10-25 09:00:00+07',
-                'ends_at' => '2026-10-25 15:00:00+07',
+                ...$schedule(8, 9, 0, 15, 0),
                 'banner_path' => '/images/events/design_hero.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -442,8 +441,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Kuningan City, Jakarta',
                 'address' => 'Jl. Prof. DR. Satrio Kav. 18, Kuningan, Jakarta Selatan',
                 'online_url' => null,
-                'starts_at' => '2026-10-28 16:00:00+07',
-                'ends_at' => '2026-10-28 20:00:00+07',
+                ...$schedule(14, 16, 0, 20, 0),
                 'banner_path' => '/images/events/tech_hero.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -465,8 +463,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Taman Menteng, Jakarta',
                 'address' => 'Jl. HOS. Cokroaminoto, Menteng, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-11-01 08:00:00+07',
-                'ends_at' => '2026-11-01 10:30:00+07',
+                ...$schedule(16, 8, 0, 10, 30),
                 'banner_path' => '/images/events/marathon_hero.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -488,8 +485,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'Kemang, Jakarta',
                 'address' => 'Jl. Kemang Raya, Bangka, Jakarta Selatan',
                 'online_url' => null,
-                'starts_at' => '2026-11-05 19:00:00+07',
-                'ends_at' => '2026-11-05 22:00:00+07',
+                ...$schedule(20, 19, 0, 22, 0),
                 'banner_path' => '/images/events/soundscapes.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [
@@ -511,8 +507,7 @@ class EventSeeder extends Seeder
                 'venue_name' => 'JIExpo Kemayoran, Jakarta',
                 'address' => 'Arena JIExpo Kemayoran, Jakarta Pusat',
                 'online_url' => null,
-                'starts_at' => '2026-11-10 10:00:00+07',
-                'ends_at' => '2026-11-10 20:00:00+07',
+                ...$schedule(28, 10, 0, 20, 0),
                 'banner_path' => '/images/events/hero_festival.webp',
                 'status' => 'PUBLISHED',
                 'tickets' => [

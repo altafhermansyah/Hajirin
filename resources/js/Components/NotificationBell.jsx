@@ -1,52 +1,89 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { router, usePage, usePoll } from '@inertiajs/react';
+import { Link, router, usePage, usePoll } from '@inertiajs/react';
 import {
     AlertTriangle,
+    ArrowUpRight,
     Bell,
     Building2,
     CheckCheck,
     CheckCircle2,
+    Clock,
+    Megaphone,
     RotateCcw,
     Ticket,
+    X,
     XCircle,
 } from 'lucide-react';
 
 const NOTIFICATION_TYPE_META = {
     PAYMENT_SUCCESS: {
+        label: 'Pembayaran Berhasil',
         icon: Ticket,
         tone: 'bg-emerald-50 text-emerald-600',
     },
+    PAYMENT_FAILED: {
+        label: 'Pembayaran Gagal',
+        icon: XCircle,
+        tone: 'bg-rose-50 text-rose-600',
+    },
+    TICKET_AVAILABLE: {
+        label: 'E-Tiket Tersedia',
+        icon: Ticket,
+        tone: 'bg-emerald-50 text-emerald-600',
+    },
+    EVENT_UPDATED: {
+        label: 'Pengumuman Event',
+        icon: Megaphone,
+        tone: 'bg-blue-50 text-blue-600',
+    },
     EO_APPLICATION_UPDATED: {
+        label: 'Status Pengajuan EO',
         icon: Building2,
         tone: 'bg-blue-50 text-blue-600',
     },
     EVENT_APPROVED: {
+        label: 'Event Disetujui',
         icon: CheckCircle2,
         tone: 'bg-emerald-50 text-emerald-600',
     },
     EVENT_REJECTED: {
+        label: 'Event Ditolak',
         icon: XCircle,
         tone: 'bg-rose-50 text-rose-600',
     },
     EVENT_CANCELLED: {
+        label: 'Event Dibatalkan',
         icon: AlertTriangle,
         tone: 'bg-amber-50 text-amber-600',
     },
     REFUND_UPDATED: {
+        label: 'Status Refund',
         icon: RotateCcw,
         tone: 'bg-indigo-50 text-indigo-600',
     },
 };
 
+const DEFAULT_META = {
+    label: 'Notifikasi',
+    icon: Bell,
+    tone: 'bg-slate-100 text-slate-600',
+};
+
+function isSafeActionUrl(url) {
+    return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
+}
+
 export default function NotificationBell() {
     const { notifications } = usePage().props;
     const [isOpen, setIsOpen] = useState(false);
     const [isMarkingAll, setIsMarkingAll] = useState(false);
-    const [readingId, setReadingId] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
 
     const containerRef = useRef(null);
     const triggerRef = useRef(null);
+    const dialogRef = useRef(null);
     const panelId = useId();
+    const modalTitleId = useId();
 
     const unreadCount = notifications?.unreadCount ?? 0;
     const items = notifications?.items ?? [];
@@ -82,9 +119,26 @@ export default function NotificationBell() {
         };
     }, [isOpen]);
 
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+
+        if (selectedItem) {
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        } else if (dialog.open) {
+            dialog.close();
+        }
+    }, [selectedItem]);
+
     if (!notifications) {
         return null;
     }
+
+    const closeModal = () => {
+        setSelectedItem(null);
+    };
 
     const handleMarkAllAsRead = () => {
         if (unreadCount === 0 || isMarkingAll) return;
@@ -101,19 +155,27 @@ export default function NotificationBell() {
     };
 
     const handleItemClick = (item) => {
-        if (readingId) return;
-
-        setReadingId(item.id);
         setIsOpen(false);
-        router.post(
-            `/notifications/${item.id}/read`,
-            {},
-            {
-                preserveScroll: true,
-                onFinish: () => setReadingId(null),
-            }
-        );
+        setSelectedItem(item);
+
+        if (!item.isRead) {
+            router.post(
+                `/notifications/${item.id}/read`,
+                { stay: true },
+                {
+                    only: ['notifications'],
+                    preserveState: true,
+                    preserveScroll: true,
+                }
+            );
+        }
     };
+
+    const selectedMeta = selectedItem
+        ? NOTIFICATION_TYPE_META[selectedItem.type] || DEFAULT_META
+        : DEFAULT_META;
+    const SelectedIcon = selectedMeta.icon;
+    const hasActionUrl = selectedItem ? isSafeActionUrl(selectedItem.actionUrl) : false;
 
     return (
         <div ref={containerRef} className="relative">
@@ -184,10 +246,7 @@ export default function NotificationBell() {
                             </div>
                         ) : (
                             items.map((item) => {
-                                const meta = NOTIFICATION_TYPE_META[item.type] || {
-                                    icon: Bell,
-                                    tone: 'bg-slate-100 text-slate-600',
-                                };
+                                const meta = NOTIFICATION_TYPE_META[item.type] || DEFAULT_META;
                                 const TypeIcon = meta.icon;
 
                                 return (
@@ -195,7 +254,6 @@ export default function NotificationBell() {
                                         key={item.id}
                                         type="button"
                                         onClick={() => handleItemClick(item)}
-                                        disabled={readingId === item.id}
                                         className={`w-full flex items-start gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 cursor-pointer ${
                                             item.isRead ? 'bg-white' : 'bg-blue-50/40'
                                         }`}
@@ -238,6 +296,87 @@ export default function NotificationBell() {
                     </div>
                 </div>
             )}
+
+            <dialog
+                ref={dialogRef}
+                aria-labelledby={modalTitleId}
+                onCancel={(e) => {
+                    e.preventDefault();
+                    closeModal();
+                }}
+                onClick={(e) => {
+                    if (e.target === dialogRef.current) {
+                        closeModal();
+                    }
+                }}
+                className="hajirin-dialog sm:max-w-lg"
+            >
+                {selectedItem && (
+                    <div className="w-full rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden text-left">
+                        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div
+                                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${selectedMeta.tone}`}
+                                >
+                                    <SelectedIcon className="size-4.5" aria-hidden="true" />
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="inline-block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                        {selectedMeta.label}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                                        <Clock className="size-3 shrink-0" aria-hidden="true" />
+                                        <span>
+                                            {selectedItem.createdAtFormatted || selectedItem.timeAgo}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={closeModal}
+                                aria-label="Tutup detail notifikasi"
+                                className="flex size-9 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition cursor-pointer"
+                            >
+                                <X className="size-4.5" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <div className="max-h-[55dvh] overflow-y-auto px-5 py-4 space-y-2.5">
+                            <h2
+                                id={modalTitleId}
+                                className="text-base font-bold text-slate-900 leading-snug break-words"
+                            >
+                                {selectedItem.title}
+                            </h2>
+                            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line break-words">
+                                {selectedItem.message}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">
+                            <button
+                                type="button"
+                                onClick={closeModal}
+                                className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition cursor-pointer"
+                            >
+                                Tutup
+                            </button>
+                            {hasActionUrl && (
+                                <Link
+                                    href={selectedItem.actionUrl}
+                                    onClick={closeModal}
+                                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-brand-blue px-4 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 transition"
+                                >
+                                    <span>Buka Halaman Terkait</span>
+                                    <ArrowUpRight className="size-4" aria-hidden="true" />
+                                </Link>
+                            )}
+                        </div>
+                    </div>
+                )}
+            </dialog>
         </div>
     );
 }

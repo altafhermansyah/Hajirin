@@ -150,7 +150,23 @@ export default function CategoryIndex({
 
     return (
         <>
-            <Head title={`Kategori ${activeCategory} - Hajirin`} />
+            <Head
+                title={
+                    activeCategory === 'Semua'
+                        ? 'Semua Kategori Event | Hajirin'
+                        : `Event ${activeCategory} Terbaru | Hajirin`
+                }
+            >
+                <meta
+                    head-key="description"
+                    name="description"
+                    content={
+                        activeCategory === 'Semua'
+                            ? 'Jelajahi seluruh kategori acara pilihan di Indonesia dengan e-tiket QR resmi di Hajirin.'
+                            : `Jelajahi daftar acara kategori ${activeCategory} terbaru di Indonesia dan pesan e-tiket resmi di Hajirin.`
+                    }
+                />
+            </Head>
 
             <UserLayout
                 auth={auth}

@@ -36,6 +36,10 @@ class NotificationController extends Controller
                 ->update(['read_at' => now()]);
         }
 
+        if ($request->boolean('stay')) {
+            return back();
+        }
+
         $actionUrl = is_string($notification->action_url) ? trim($notification->action_url) : '';
 
         if ($actionUrl !== '' && str_starts_with($actionUrl, '/') && ! str_starts_with($actionUrl, '//')) {

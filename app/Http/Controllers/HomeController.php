@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Seo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -186,6 +187,8 @@ class HomeController extends Controller
             'popularEvents' => $popularEvents,
             'availableCities' => $availableCities,
             'bookmarkedEventIds' => $bookmarkedEventIds,
+        ])->withViewData([
+            'seo' => Seo::forHome($primaryPool, $categories),
         ]);
     }
 }

@@ -18,7 +18,13 @@ const TERMS_SECTIONS = [
 export default function Terms({ auth }) {
     return (
         <>
-            <Head title="Ketentuan Layanan - Hajirin" />
+            <Head title="Ketentuan Layanan | Hajirin">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Pelajari syarat dan ketentuan penggunaan layanan pemesanan e-tiket, transfer tiket, pengembalian dana, dan penyelenggaraan acara di Hajirin."
+                />
+            </Head>
 
             <UserLayout auth={auth} className="bg-[#F8FAFC] text-slate-800">
 

@@ -425,7 +425,13 @@ export default function Home({
                 }
             }}
         >
-            <Head title="Hajirin - Event & Ticketing" />
+            <Head title="Hajirin — Platform Event & E-Ticketing Indonesia">
+                <meta
+                    head-key="description"
+                    name="description"
+                    content="Temukan, pesan tiket, dan kelola berbagai acara seru di Indonesia bersama Hajirin. E-tiket QR instan, pembayaran mudah, dan manajemen event modern."
+                />
+            </Head>
 
             <main id="main-content" tabIndex={-1}>
                 {/* Hero Carousel */}

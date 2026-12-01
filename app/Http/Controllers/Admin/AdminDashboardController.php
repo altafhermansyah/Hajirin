@@ -8,13 +8,13 @@ use App\Http\Requests\Admin\RejectEoApplicationRequest;
 use App\Mail\EoApplicationStatusMail;
 use App\Models\EoApplication;
 use App\Models\User;
+use App\Support\AuditLog;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -79,7 +79,7 @@ class AdminDashboardController extends Controller
                     'rejection_reason' => $app->rejection_reason,
                     'reviewer_name' => $app->reviewer_name,
                     'document_url' => $app->document_path
-                        ? Storage::disk('local')->temporaryUrl($app->document_path, now()->addMinutes(15))
+                        ? route('admin.organizers.document', $app->id)
                         : null,
                     'created_at_formatted' => Carbon::parse($app->created_at)->locale('id')->translatedFormat('d M Y, H:i').' WIB',
                     'reviewed_at_formatted' => $app->reviewed_at
@@ -250,6 +250,14 @@ class AdminDashboardController extends Controller
 
         Cache::forget(HandleInertiaRequests::ADMIN_COUNTS_CACHE_KEY);
 
+        AuditLog::record(
+            action: 'eo_application.reviewed',
+            actorId: $admin->id,
+            subjectType: 'eo_application',
+            subjectId: $id,
+            metadata: ['decision' => 'APPROVED'],
+        );
+
         return back()->with('success', 'Pengajuan Event Organizer berhasil disetujui dan role pengguna telah diperbarui menjadi EO.');
     }
 
@@ -303,6 +311,14 @@ class AdminDashboardController extends Controller
         });
 
         Cache::forget(HandleInertiaRequests::ADMIN_COUNTS_CACHE_KEY);
+
+        AuditLog::record(
+            action: 'eo_application.reviewed',
+            actorId: $admin->id,
+            subjectType: 'eo_application',
+            subjectId: $id,
+            metadata: ['decision' => 'REJECTED'],
+        );
 
         return back()->with('success', 'Pengajuan Event Organizer telah ditolak beserta catatan evaluasi untuk pemohon.');
     }

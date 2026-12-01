@@ -80,6 +80,30 @@ class NotificationBellTest extends TestCase
         $this->assertNotNull(DB::table('notifications')->where('id', $id)->value('read_at'));
     }
 
+    public function test_user_can_mark_notification_as_read_in_place_for_detail_modal(): void
+    {
+        $user = User::factory()->create();
+        $id = $this->insertNotification($user, [
+            'title' => 'Pengumuman Penting Event',
+            'message' => str_repeat('Informasi lengkap untuk peserta. ', 10),
+            'action_url' => '/dashboard#tiket',
+        ]);
+
+        $this->actingAs($user)
+            ->from('/dashboard')
+            ->post("/notifications/{$id}/read", ['stay' => true])
+            ->assertRedirect('/dashboard');
+
+        $this->assertNotNull(DB::table('notifications')->where('id', $id)->value('read_at'));
+
+        $this->actingAs($user)
+            ->get('/dashboard')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('notifications.unreadCount', 0)
+                ->has('notifications.items.0.createdAtFormatted')
+            );
+    }
+
     public function test_external_action_url_does_not_open_redirect(): void
     {
         $user = User::factory()->create();

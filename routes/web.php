@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\AdminTicketController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationOtpController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BookmarkController;
@@ -30,12 +31,14 @@ use App\Http\Controllers\EoApplicationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StaffCheckInController;
 use App\Http\Controllers\TicketTransferController;
 use App\Http\Controllers\UserDashboardController;
 use App\Http\Controllers\UserOrderController;
 use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\UserTicketController;
+use App\Support\Seo;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -144,8 +147,26 @@ Route::get('/event/{slug}', [EventController::class, 'show'])->name('event.show'
 Route::get('/event-terdekat', [EventController::class, 'nearby'])->name('events.nearby');
 
 // Route Halaman Legal Publik (Ketentuan Layanan & Kebijakan Privasi)
-Route::get('/syarat-ketentuan', fn () => Inertia::render('Legal/Terms'))->name('legal.terms');
-Route::get('/kebijakan-privasi', fn () => Inertia::render('Legal/Privacy'))->name('legal.privacy');
+Route::get('/syarat-ketentuan', fn () => Inertia::render('Legal/Terms')->withViewData([
+    'seo' => Seo::forLegal(
+        'Ketentuan Layanan',
+        'Pelajari syarat dan ketentuan penggunaan layanan pemesanan e-tiket, transfer tiket, pengembalian dana, dan penyelenggaraan acara di Hajirin.',
+        '/syarat-ketentuan',
+    ),
+]))->name('legal.terms');
+
+Route::get('/kebijakan-privasi', fn () => Inertia::render('Legal/Privacy')->withViewData([
+    'seo' => Seo::forLegal(
+        'Kebijakan Privasi',
+        'Kebijakan privasi Hajirin mengenai pengumpulan, penyimpanan, ekspor, dan penghapusan data pribadi pengguna sesuai ketentuan UU PDP Indonesia.',
+        '/kebijakan-privasi',
+    ),
+]))->name('legal.privacy');
+
+// Route SEO & GEO (Robots, XML Sitemap, dan /llms.txt)
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
 
 // Route Event Organizer (EO) Dashboard & Manajemen Event/Tiket
 Route::middleware(['auth', 'active', 'eo'])->prefix('eo')->name('eo.')->group(function () {
@@ -277,6 +298,14 @@ Route::middleware('guest')->group(function () {
     Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
         ->middleware('throttle:password-reset')
         ->name('password.email');
+
+    // Login & Daftar via Google OAuth 2.0
+    Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])
+        ->middleware('throttle:auth-login')
+        ->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])
+        ->middleware('throttle:auth-login')
+        ->name('auth.google.callback');
 });
 
 // Route Keluar Akun (Logout)
