@@ -113,6 +113,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->name('orders.refund.store');
 
     // Route Notifikasi Pengguna
+    Route::get('/notifications', [NotificationController::class, 'index'])
+        ->name('notifications.index');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])
         ->middleware('throttle:user-actions')
         ->name('notifications.read-all');

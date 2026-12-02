@@ -154,4 +154,48 @@ class NotificationBellTest extends TestCase
 
         $this->assertNull(DB::table('notifications')->where('id', $otherId)->value('read_at'));
     }
+
+    public function test_authenticated_user_can_browse_paginated_notifications_archive_and_filter_unread(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $this->get('/notifications')->assertRedirect('/');
+
+        $this->insertNotification($user, [
+            'title' => 'Notif Belum Dibaca',
+            'read_at' => null,
+            'created_at' => now(),
+        ]);
+        $this->insertNotification($user, [
+            'title' => 'Notif Sudah Dibaca',
+            'read_at' => now()->subHour(),
+            'created_at' => now()->subHours(2),
+        ]);
+        $this->insertNotification($otherUser, [
+            'title' => 'Notif Orang Lain',
+            'read_at' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/notifications')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Notifications/Index')
+                ->where('filter', 'all')
+                ->where('stats.total', 2)
+                ->where('stats.unread', 1)
+                ->has('notificationsPage.data', 2)
+            );
+
+        $this->actingAs($user)
+            ->get('/notifications?filter=unread')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Notifications/Index')
+                ->where('filter', 'unread')
+                ->has('notificationsPage.data', 1)
+                ->where('notificationsPage.data.0.title', 'Notif Belum Dibaca')
+            );
+    }
 }

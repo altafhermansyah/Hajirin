@@ -294,6 +294,17 @@ export default function NotificationBell() {
                             })
                         )}
                     </div>
+
+                    <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-center">
+                        <Link
+                            href="/notifications"
+                            onClick={() => setIsOpen(false)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-blue hover:text-blue-800 transition"
+                        >
+                            <span>Lihat semua notifikasi</span>
+                            <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                        </Link>
+                    </div>
                 </div>
             )}
 

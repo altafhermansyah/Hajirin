@@ -3,21 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Requests\Admin\RejectEoApplicationRequest;
-use App\Mail\EoApplicationStatusMail;
 use App\Models\EoApplication;
 use App\Models\User;
 use App\Support\AuditLog;
+use App\Support\EoApplicationReviewer;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -333,63 +329,7 @@ class AdminOrganizerController extends Controller
      */
     public function approveApplication(Request $request, string $id): RedirectResponse
     {
-        $admin = $request->user();
-
-        DB::transaction(function () use ($admin, $id): void {
-            $application = EoApplication::where('id', $id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($application->status !== 'PENDING') {
-                throw ValidationException::withMessages([
-                    'application' => 'Pengajuan EO ini sudah pernah ditinjau sebelumnya.',
-                ]);
-            }
-
-            $application->forceFill([
-                'status' => 'APPROVED',
-                'rejection_reason' => null,
-                'reviewed_by' => $admin->id,
-                'reviewed_at' => now(),
-            ])->save();
-
-            $applicant = User::where('id', $application->user_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $applicant->forceFill([
-                'role' => 'EO',
-                'phone' => $applicant->phone ?: $application->contact_phone,
-            ])->save();
-
-            DB::table('notifications')->insert([
-                'id' => Str::uuid()->toString(),
-                'user_id' => $applicant->id,
-                'type' => 'EO_APPLICATION_UPDATED',
-                'title' => 'Pengajuan Event Organizer Disetujui!',
-                'message' => "Selamat! Pengajuan organisasi \"{$application->organization_name}\" telah disetujui oleh Administrator. Akun Anda kini resmi berstatus Event Organizer.",
-                'action_url' => '/eo/dashboard',
-                'created_at' => now(),
-            ]);
-
-            Mail::to($applicant->email)->send(
-                (new EoApplicationStatusMail(
-                    applicantName: $applicant->name,
-                    organizationName: $application->organization_name,
-                    approved: true,
-                ))->afterCommit()
-            );
-        });
-
-        Cache::forget(HandleInertiaRequests::ADMIN_COUNTS_CACHE_KEY);
-
-        AuditLog::record(
-            action: 'eo_application.reviewed',
-            actorId: $admin->id,
-            subjectType: 'eo_application',
-            subjectId: $id,
-            metadata: ['decision' => 'APPROVED'],
-        );
+        EoApplicationReviewer::approve($request->user(), $id);
 
         return back()->with('success', 'Pengajuan Event Organizer berhasil disetujui dan pengguna resmi berstatus EO.');
     }
@@ -399,58 +339,10 @@ class AdminOrganizerController extends Controller
      */
     public function rejectApplication(RejectEoApplicationRequest $request, string $id): RedirectResponse
     {
-        $admin = $request->user();
-        $validated = $request->validated();
-
-        DB::transaction(function () use ($admin, $id, $validated): void {
-            $application = EoApplication::where('id', $id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($application->status !== 'PENDING') {
-                throw ValidationException::withMessages([
-                    'rejection_reason' => 'Pengajuan EO ini sudah pernah ditinjau sebelumnya.',
-                ]);
-            }
-
-            $application->forceFill([
-                'status' => 'REJECTED',
-                'rejection_reason' => $validated['rejection_reason'],
-                'reviewed_by' => $admin->id,
-                'reviewed_at' => now(),
-            ])->save();
-
-            DB::table('notifications')->insert([
-                'id' => Str::uuid()->toString(),
-                'user_id' => $application->user_id,
-                'type' => 'EO_APPLICATION_UPDATED',
-                'title' => 'Pengajuan Event Organizer Belum Disetujui',
-                'message' => "Pengajuan organisasi \"{$application->organization_name}\" belum dapat disetujui. Catatan evaluasi: {$validated['rejection_reason']}",
-                'action_url' => '/dashboard#pengajuan-eo',
-                'created_at' => now(),
-            ]);
-
-            $applicant = User::find($application->user_id);
-            if ($applicant) {
-                Mail::to($applicant->email)->send(
-                    (new EoApplicationStatusMail(
-                        applicantName: $applicant->name,
-                        organizationName: $application->organization_name,
-                        approved: false,
-                        rejectionReason: $validated['rejection_reason'],
-                    ))->afterCommit()
-                );
-            }
-        });
-
-        Cache::forget(HandleInertiaRequests::ADMIN_COUNTS_CACHE_KEY);
-
-        AuditLog::record(
-            action: 'eo_application.reviewed',
-            actorId: $admin->id,
-            subjectType: 'eo_application',
-            subjectId: $id,
-            metadata: ['decision' => 'REJECTED'],
+        EoApplicationReviewer::reject(
+            admin: $request->user(),
+            applicationId: $id,
+            rejectionReason: $request->validated('rejection_reason'),
         );
 
         return back()->with('success', 'Pengajuan Event Organizer telah ditolak beserta catatan evaluasi untuk pemohon.');

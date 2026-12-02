@@ -283,9 +283,9 @@ erDiagram
 ```
 
 ### Tabel Infrastruktur Laravel
-- `sessions` — penyimpanan sesi pengguna (`SESSION_DRIVER=database`, mendukung pencabutan sesi instan saat akun di-suspend)
-- `cache` & `cache_locks` — penyimpanan cache bersama (`CACHE_STORE=database`, termasuk cache counter moderasi Admin, sitemap, dan `/llms.txt`)
-- `jobs`, `job_batches`, `failed_jobs` — antrean background (`QUEUE_CONNECTION=database`) untuk pengiriman seluruh email transaksional (OTP, e-tiket, transfer, refund, broadcast, pembatalan event)
+- `sessions`: penyimpanan sesi pengguna (`SESSION_DRIVER=database`, mendukung pencabutan sesi instan saat akun di-suspend)
+- `cache` & `cache_locks`: penyimpanan cache bersama (`CACHE_STORE=database`, termasuk cache counter moderasi Admin, sitemap, dan `/llms.txt`)
+- `jobs`, `job_batches`, `failed_jobs`: antrean background (`QUEUE_CONNECTION=database`) untuk pengiriman seluruh email transaksional (OTP, e-tiket, transfer, refund, broadcast, pembatalan event)
 
 ---
 
@@ -332,9 +332,9 @@ composer run dev
 
 ### Tugas Terjadwal (Scheduler)
 Didefinisikan di `routes/console.php` dan aktif otomatis saat `php artisan schedule:work` (atau cron `schedule:run`) berjalan:
-- `hajirin:expire-pending-orders` *(setiap menit)* — mengkedaluwarsakan pesanan `PENDING` lewat 15 menit & mengembalikan kuota tiket.
-- `hajirin:sync-event-statuses` *(setiap 5 menit)* — menyinkronkan status `PUBLISHED` → `ONGOING` → `COMPLETED`.
-- `hajirin:purge-eo-documents` *(harian)* — membersihkan berkas verifikasi EO yang melewati masa retensi & mencatatnya ke `audit_logs`.
+- `hajirin:expire-pending-orders` *(setiap menit)*: mengkedaluwarsakan pesanan `PENDING` lewat 15 menit & mengembalikan kuota tiket.
+- `hajirin:sync-event-statuses` *(setiap 5 menit)*: menyinkronkan status `PUBLISHED` → `ONGOING` → `COMPLETED`.
+- `hajirin:purge-eo-documents` *(harian)*: membersihkan berkas verifikasi EO yang melewati masa retensi & mencatatnya ke `audit_logs`.
 
 ### Menjalankan Pengujian Otomatis & Formatter
 

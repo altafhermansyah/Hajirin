@@ -12,7 +12,7 @@ class Seo
 {
     public const SITE_NAME = 'Hajirin';
 
-    public const DEFAULT_TITLE = 'Hajirin — Platform Event & E-Ticketing Indonesia';
+    public const DEFAULT_TITLE = 'Hajirin - Platform Event & E-Ticketing Indonesia';
 
     public const DEFAULT_DESCRIPTION = 'Temukan, pesan tiket, dan kelola berbagai acara seru di Indonesia bersama Hajirin. E-tiket QR instan, pembayaran mudah, dan manajemen event modern.';
 
@@ -60,7 +60,7 @@ class Seo
             'canonical' => self::canonicalFromRequest($request),
             'type' => 'website',
             'image' => self::absoluteUrl(self::DEFAULT_IMAGE_PATH),
-            'image_alt' => 'Hajirin — Platform Event & E-Ticketing Indonesia',
+            'image_alt' => 'Hajirin - Platform Event & E-Ticketing Indonesia',
             'json_ld' => [],
         ];
     }
@@ -133,7 +133,7 @@ class Seo
             'canonical' => url('/'),
             'type' => 'website',
             'image' => self::absoluteUrl(self::DEFAULT_IMAGE_PATH),
-            'image_alt' => 'Hajirin — Platform Event & E-Ticketing Indonesia',
+            'image_alt' => 'Hajirin - Platform Event & E-Ticketing Indonesia',
             'json_ld' => $jsonLd,
         ];
     }
@@ -235,7 +235,7 @@ class Seo
 
         return [
             'title' => $pageTitle,
-            'og_title' => $cleanTitle.' — '.self::SITE_NAME,
+            'og_title' => $cleanTitle.' | '.self::SITE_NAME,
             'description' => $description,
             'robots' => 'index, follow',
             'canonical' => $eventUrl,
@@ -269,7 +269,7 @@ class Seo
             ];
         } else {
             $title = 'Semua Kategori Event | '.self::SITE_NAME;
-            $description = self::trimDescription('Jelajahi seluruh kategori acara pilihan di Indonesia — seminar, konser musik, workshop, pameran, hingga festival dengan e-tiket QR resmi di Hajirin.');
+            $description = self::trimDescription('Jelajahi seluruh kategori acara pilihan di Indonesia: seminar, konser musik, workshop, pameran, hingga festival dengan e-tiket QR resmi di Hajirin.');
             $canonical = route('kategori.index');
             $collectionName = 'Semua Kategori Event Hajirin';
             $breadcrumbs = [

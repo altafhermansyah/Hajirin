@@ -24,7 +24,7 @@ class AdminReportController extends Controller
      */
     public function index(Request $request): Response
     {
-        $reportData = $this->calculateFinancialData($request);
+        $reportData = $this->calculateFinancialData($request, paginate: true);
 
         $categories = Category::select('id', 'name')->orderBy('name')->get();
 
@@ -43,7 +43,7 @@ class AdminReportController extends Controller
      */
     public function exportPdf(Request $request): Response
     {
-        $reportData = $this->calculateFinancialData($request);
+        $reportData = $this->calculateFinancialData($request, paginate: false);
 
         return Inertia::render('Admin/Reports/Print', array_merge($reportData, [
             'generatedAtFormatted' => now()->locale('id')->translatedFormat('d F Y, H:i').' WIB',
@@ -57,7 +57,7 @@ class AdminReportController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function calculateFinancialData(Request $request): array
+    private function calculateFinancialData(Request $request, bool $paginate = true): array
     {
         $period = $request->query('period', 'all');
         $categoryId = $request->query('category_id');
@@ -121,46 +121,15 @@ class AdminReportController extends Controller
             })
             ->join('categories', 'categories.id', '=', 'events.category_id')
             ->when(! empty($categoryId), fn (Builder $q) => $q->where('events.category_id', $categoryId))
-            ->when(! empty($search), function (Builder $q) use ($search) {
-                $q->where(function (Builder $sub) use ($search) {
-                    $sub->where('events.title', 'ILIKE', "%{$search}%")
-                        ->orWhere('organizers.name', 'ILIKE', "%{$search}%")
-                        ->orWhere('eo_applications.organization_name', 'ILIKE', "%{$search}%");
+            ->when($search !== '', function (Builder $q) use ($search): void {
+                $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($search));
+                $pattern = "%{$escaped}%";
+                $q->where(function (Builder $sub) use ($pattern): void {
+                    $sub->whereRaw('LOWER(events.title) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(organizers.name) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(COALESCE(eo_applications.organization_name, \'\')) LIKE ?', [$pattern]);
                 });
-            });
-
-        // Subquery agregasi pesanan yang pernah lunas per event (selaras dengan KPI global)
-        $eventSales = DB::table('orders')
-            ->whereIn('orders.status', ['PAID', 'CANCELLED'])
-            ->whereNotNull('orders.paid_at')
-            ->when($period !== 'all', fn (Builder $q) => $dateFilterCallback($q, 'orders.paid_at'))
-            ->groupBy('orders.event_id')
-            ->selectRaw('orders.event_id')
-            ->selectRaw('COALESCE(SUM(orders.total_amount), 0) as event_gross_amount')
-            ->selectRaw("COUNT(CASE WHEN orders.status = 'PAID' THEN 1 END) as event_orders_count")
-            ->get()
-            ->keyBy('event_id');
-
-        // Subquery tiket per event
-        $eventTicketCounts = DB::table('tickets')
-            ->join('orders', 'orders.id', '=', 'tickets.order_id')
-            ->where('orders.status', 'PAID')
-            ->whereIn('tickets.status', ['ACTIVE', 'USED'])
-            ->when($period !== 'all', fn (Builder $q) => $dateFilterCallback($q, 'orders.paid_at'))
-            ->groupBy('orders.event_id')
-            ->selectRaw('orders.event_id, COUNT(tickets.id) as tickets_count')
-            ->pluck('tickets_count', 'event_id');
-
-        // Subquery refund per event
-        $eventRefunds = DB::table('refunds')
-            ->join('orders', 'orders.id', '=', 'refunds.order_id')
-            ->whereIn('refunds.status', ['APPROVED', 'COMPLETED'])
-            ->when($period !== 'all', fn (Builder $q) => $dateFilterCallback($q, 'refunds.processed_at'))
-            ->groupBy('orders.event_id')
-            ->selectRaw('orders.event_id, COALESCE(SUM(refunds.amount), 0) as event_refund_amount')
-            ->pluck('event_refund_amount', 'orders.event_id');
-
-        $eventsList = $eventsQuery
+            })
             ->select(
                 'events.id',
                 'events.title',
@@ -169,37 +138,83 @@ class AdminReportController extends Controller
                 'categories.name as category_name',
                 DB::raw('COALESCE(eo_applications.organization_name, organizers.name) as organizer_name')
             )
-            ->orderByDesc('events.starts_at')
-            ->get()
-            ->map(function ($event) use ($eventSales, $eventTicketCounts, $eventRefunds) {
-                $salesData = $eventSales->get($event->id);
-                $gross = (float) ($salesData->event_gross_amount ?? 0);
-                $refund = (float) ($eventRefunds[$event->id] ?? 0);
-                $net = max(0.0, $gross - $refund);
-                $fee = round($net * self::PLATFORM_FEE_PERCENTAGE, 2);
-                $payout = max(0.0, $net - $fee);
-                $ticketsSold = (int) ($eventTicketCounts[$event->id] ?? 0);
+            ->orderByDesc('events.starts_at');
 
-                return [
-                    'id' => $event->id,
-                    'title' => $event->title,
-                    'organizerName' => $event->organizer_name,
-                    'categoryName' => $event->category_name,
-                    'status' => $event->status,
-                    'startsAtFormatted' => Carbon::parse($event->starts_at)->locale('id')->translatedFormat('d M Y'),
-                    'ticketsSold' => $ticketsSold,
-                    'grossRevenue' => $gross,
-                    'grossRevenueFormatted' => 'Rp'.number_format($gross, 0, ',', '.'),
-                    'refundAmount' => $refund,
-                    'refundAmountFormatted' => 'Rp'.number_format($refund, 0, ',', '.'),
-                    'netRevenue' => $net,
-                    'netRevenueFormatted' => 'Rp'.number_format($net, 0, ',', '.'),
-                    'platformCommission' => $fee,
-                    'platformCommissionFormatted' => 'Rp'.number_format($fee, 0, ',', '.'),
-                    'netEoPayout' => $payout,
-                    'netEoPayoutFormatted' => 'Rp'.number_format($payout, 0, ',', '.'),
-                ];
-            });
+        $paginatedEvents = $paginate ? $eventsQuery->paginate(15)->withQueryString() : null;
+        $rawEvents = $paginatedEvents ? $paginatedEvents->getCollection() : $eventsQuery->get();
+        $eventIds = $rawEvents->pluck('id')->all();
+
+        // Agregasi pesanan, tiket, dan refund hanya untuk event pada halaman aktif
+        $eventSales = $eventIds !== []
+            ? DB::table('orders')
+                ->whereIn('orders.event_id', $eventIds)
+                ->whereIn('orders.status', ['PAID', 'CANCELLED'])
+                ->whereNotNull('orders.paid_at')
+                ->when($period !== 'all', fn (Builder $q) => $dateFilterCallback($q, 'orders.paid_at'))
+                ->groupBy('orders.event_id')
+                ->selectRaw('orders.event_id')
+                ->selectRaw('COALESCE(SUM(orders.total_amount), 0) as event_gross_amount')
+                ->selectRaw("COUNT(CASE WHEN orders.status = 'PAID' THEN 1 END) as event_orders_count")
+                ->get()
+                ->keyBy('event_id')
+            : collect();
+
+        $eventTicketCounts = $eventIds !== []
+            ? DB::table('tickets')
+                ->join('orders', 'orders.id', '=', 'tickets.order_id')
+                ->whereIn('orders.event_id', $eventIds)
+                ->where('orders.status', 'PAID')
+                ->whereIn('tickets.status', ['ACTIVE', 'USED'])
+                ->when($period !== 'all', fn (Builder $q) => $dateFilterCallback($q, 'orders.paid_at'))
+                ->groupBy('orders.event_id')
+                ->selectRaw('orders.event_id, COUNT(tickets.id) as tickets_count')
+                ->pluck('tickets_count', 'event_id')
+            : collect();
+
+        $eventRefunds = $eventIds !== []
+            ? DB::table('refunds')
+                ->join('orders', 'orders.id', '=', 'refunds.order_id')
+                ->whereIn('orders.event_id', $eventIds)
+                ->whereIn('refunds.status', ['APPROVED', 'COMPLETED'])
+                ->when($period !== 'all', fn (Builder $q) => $dateFilterCallback($q, 'refunds.processed_at'))
+                ->groupBy('orders.event_id')
+                ->selectRaw('orders.event_id, COALESCE(SUM(refunds.amount), 0) as event_refund_amount')
+                ->pluck('event_refund_amount', 'orders.event_id')
+            : collect();
+
+        $mapEvent = function (object $event) use ($eventSales, $eventTicketCounts, $eventRefunds): array {
+            $salesData = $eventSales->get($event->id);
+            $gross = (float) ($salesData->event_gross_amount ?? 0);
+            $refund = (float) ($eventRefunds[$event->id] ?? 0);
+            $net = max(0.0, $gross - $refund);
+            $fee = round($net * self::PLATFORM_FEE_PERCENTAGE, 2);
+            $payout = max(0.0, $net - $fee);
+            $ticketsSold = (int) ($eventTicketCounts[$event->id] ?? 0);
+
+            return [
+                'id' => $event->id,
+                'title' => $event->title,
+                'organizerName' => $event->organizer_name,
+                'categoryName' => $event->category_name,
+                'status' => $event->status,
+                'startsAtFormatted' => Carbon::parse($event->starts_at)->locale('id')->translatedFormat('d M Y'),
+                'ticketsSold' => $ticketsSold,
+                'grossRevenue' => $gross,
+                'grossRevenueFormatted' => 'Rp'.number_format($gross, 0, ',', '.'),
+                'refundAmount' => $refund,
+                'refundAmountFormatted' => 'Rp'.number_format($refund, 0, ',', '.'),
+                'netRevenue' => $net,
+                'netRevenueFormatted' => 'Rp'.number_format($net, 0, ',', '.'),
+                'platformCommission' => $fee,
+                'platformCommissionFormatted' => 'Rp'.number_format($fee, 0, ',', '.'),
+                'netEoPayout' => $payout,
+                'netEoPayoutFormatted' => 'Rp'.number_format($payout, 0, ',', '.'),
+            ];
+        };
+
+        $eventsList = $paginatedEvents
+            ? $paginatedEvents->through($mapEvent)
+            : $rawEvents->map($mapEvent);
 
         // 3. Transaksi Finansial Lunas Terbaru (10 transaksi)
         $recentTransactions = DB::table('orders')

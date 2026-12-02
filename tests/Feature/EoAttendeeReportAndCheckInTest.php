@@ -52,7 +52,7 @@ class EoAttendeeReportAndCheckInTest extends TestCase
         [$ownerEvent, $ownerTicketType] = $this->createEventWithTicketType($eoOwner, 'Festival Musik Nusantara', 'PUBLISHED', 150000);
         [$otherEvent, $otherTicketType] = $this->createEventWithTicketType($otherEo, 'Seminar Kompetitor', 'PUBLISHED', 200000);
 
-        // Multi-ticket PAID order (2 x 150.000 = 300.000) — harus terhitung tepat 300.000
+        // Multi-ticket PAID order (2 x 150.000 = 300.000), harus terhitung tepat 300.000
         $paidOrder = Order::create([
             'user_id' => $buyer->id,
             'event_id' => $ownerEvent->id,

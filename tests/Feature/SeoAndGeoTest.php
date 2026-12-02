@@ -34,7 +34,7 @@ class SeoAndGeoTest extends TestCase
         $response->assertStatus(200);
         $html = $response->getContent();
 
-        $this->assertStringContainsString('<title inertia>Hajirin — Platform Event &amp; E-Ticketing Indonesia</title>', $html);
+        $this->assertStringContainsString('<title inertia>Hajirin - Platform Event &amp; E-Ticketing Indonesia</title>', $html);
         $this->assertStringContainsString('<meta name="robots" content="index, follow">', $html);
         $this->assertStringContainsString('<link rel="canonical" href="'.url('/').'">', $html);
         $this->assertStringContainsString('property="og:title"', $html);

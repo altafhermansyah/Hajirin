@@ -30,6 +30,7 @@ class SeoController extends Controller
             '/forgot-password',
             '/reset-password',
             '/auth/google',
+            '/notifications',
         ];
 
         $lines = [

@@ -150,7 +150,8 @@ class AdminReportManagementTest extends TestCase
                 ->where('netEoSettlement', 380000)   // 95% of 400.000
                 ->etc()
             )
-            ->has('eventReports', 1)
+            ->has('eventReports.data', 1)
+            ->where('eventReports.total', 1)
             ->has('recentTransactions', 2)
             ->has('categories', 1)
         );
@@ -200,7 +201,7 @@ class AdminReportManagementTest extends TestCase
             ->component('Admin/Reports/Index')
             ->where('filters.period', 'this_month')
             ->where('filters.search', 'Soundwave')
-            ->has('eventReports', 1)
+            ->has('eventReports.data', 1)
         );
     }
 

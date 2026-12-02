@@ -618,7 +618,7 @@ class CheckoutController extends Controller
                     'updated_at' => now(),
                 ]);
 
-            $this->restoreQuotasForOrder($order);
+            OrderQuota::restoreForOrder($order);
 
             return 'cancelled';
         });
@@ -805,13 +805,5 @@ class CheckoutController extends Controller
             message: "Batas waktu pembayaran pesanan {$order->order_reference} untuk event \"{$order->event?->title}\" telah berakhir. Kuota tiket telah dikembalikan.",
             actionUrl: '/dashboard#pesanan',
         );
-    }
-
-    /**
-     * Kembalikan kuota setiap item pesanan ke ticket_types secara aman.
-     */
-    private function restoreQuotasForOrder(Order $order): void
-    {
-        OrderQuota::restoreForOrder($order);
     }
 }

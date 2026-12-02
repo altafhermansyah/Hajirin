@@ -425,7 +425,7 @@ export default function Home({
                 }
             }}
         >
-            <Head title="Hajirin — Platform Event & E-Ticketing Indonesia">
+            <Head title="Hajirin - Platform Event & E-Ticketing Indonesia">
                 <meta
                     head-key="description"
                     name="description"

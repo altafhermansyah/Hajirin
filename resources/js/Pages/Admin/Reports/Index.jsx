@@ -16,6 +16,7 @@ import { StatCard } from '../../../Components/ui/StatCard';
 import { StatusBadge, NeutralTag } from '../../../Components/ui/StatusBadge';
 import { UnderlineTabs } from '../../../Components/ui/UnderlineTabs';
 import { Button, buttonClass } from '../../../Components/ui/Button';
+import { Pagination } from '../../../Components/ui/Pagination';
 
 const REPORT_EVENT_STATUS_META = {
     PUBLISHED: { tone: 'success', label: 'Published' },
@@ -34,6 +35,7 @@ export default function AdminReportIndex({
     const [selectedPeriod, setSelectedPeriod] = useState(filters.period || 'all');
     const [selectedCategory, setSelectedCategory] = useState(filters.category_id || '');
     const [search, setSearch] = useState(filters.search || '');
+    const eventReportRows = Array.isArray(eventReports) ? eventReports : (eventReports?.data ?? []);
 
     const applyFilters = (newFilters = {}) => {
         const queryParams = {
@@ -224,14 +226,14 @@ export default function AdminReportIndex({
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-slate-700">
-                            {eventReports.length === 0 ? (
+                            {eventReportRows.length === 0 ? (
                                 <tr>
                                     <td colSpan="7" className="px-5 py-12 text-center text-sm text-slate-500">
                                         Tidak ada data transaksi atau event yang sesuai dengan filter.
                                     </td>
                                 </tr>
                             ) : (
-                                eventReports.map((evt) => {
+                                eventReportRows.map((evt) => {
                                     const statusMeta = REPORT_EVENT_STATUS_META[evt.status] || {
                                         tone: 'neutral',
                                         label: evt.status,
@@ -280,6 +282,16 @@ export default function AdminReportIndex({
                         </tbody>
                     </table>
                 </div>
+
+                {!Array.isArray(eventReports) && (
+                    <Pagination
+                        links={eventReports?.links}
+                        from={eventReports?.from}
+                        to={eventReports?.to}
+                        total={eventReports?.total}
+                        itemLabel="event"
+                    />
+                )}
             </Card>
 
             {/* Transaksi Finansial Lunas Terbaru */}
