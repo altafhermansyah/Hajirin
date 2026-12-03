@@ -1,6 +1,7 @@
 @extends('emails.layouts.hajirin', [
     'subject' => 'Konfirmasi Transfer E-Tiket Hajirin',
     'categoryLabel' => 'Transfer E-Tiket',
+    'accentColor' => '#059669',
     'preheader' => 'Transfer e-tiket untuk acara '.($eventTitle ?? 'Hajirin').' telah selesai.',
 ])
 

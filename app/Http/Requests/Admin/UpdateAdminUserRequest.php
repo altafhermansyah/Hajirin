@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UpdateAdminUserRequest extends FormRequest
 {
@@ -37,7 +38,7 @@ class UpdateAdminUserRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:25'],
             'role' => ['required', 'string', 'exists:roles,code'],
             'status' => ['nullable', 'string', 'in:ACTIVE,SUSPENDED'],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', Password::defaults()],
         ];
     }
 
@@ -57,6 +58,9 @@ class UpdateAdminUserRequest extends FormRequest
             'role.required' => 'Pilih hak akses / role pengguna.',
             'role.exists' => 'Role yang dipilih tidak valid.',
             'password.min' => 'Kata sandi minimal 8 karakter jika ingin diubah.',
+            'password.mixed' => 'Kata sandi harus mengandung minimal satu huruf besar dan satu huruf kecil.',
+            'password.numbers' => 'Kata sandi harus mengandung minimal satu angka.',
+            'password.symbols' => 'Kata sandi harus mengandung minimal satu simbol atau karakter non-huruf.',
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Midtrans;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,6 +45,7 @@ class UserDashboardController extends Controller
                 'events.address as event_address',
                 'events.banner_path as event_banner',
                 'payments.method as payment_method',
+                'payments.gateway_payment_type',
                 'payments.payment_reference'
             )
             ->latest('orders.created_at')
@@ -108,7 +110,11 @@ class UserDashboardController extends Controller
                 'eventLocation' => $order->venue_name ?: ($order->event_type === 'ONLINE' ? 'Online Event' : 'Lokasi Diumumkan'),
                 'eventAddress' => $order->event_address,
                 'eventBanner' => $order->event_banner ?: '/images/events/tech_hero.webp',
-                'paymentMethod' => $order->payment_method ?: ($totalAmount <= 0 ? 'FREE' : 'QRIS'),
+                'paymentMethod' => Midtrans::formatPaymentMethodLabel(
+                    $order->payment_method,
+                    $order->gateway_payment_type,
+                    $totalAmount
+                ),
                 'paymentReference' => $order->payment_reference ?: '-',
                 'items' => $items,
             ];

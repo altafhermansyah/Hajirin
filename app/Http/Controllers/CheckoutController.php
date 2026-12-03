@@ -3,28 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreCheckoutRequest;
-use App\Mail\AttendeeTicketMail;
-use App\Mail\OrderConfirmedMail;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
-use App\Models\Ticket;
 use App\Models\TicketPrice;
 use App\Models\TicketType;
-use App\Models\User;
-use App\Support\InAppNotification;
+use App\Support\AuditLog;
+use App\Support\Midtrans;
 use App\Support\OrderQuota;
+use App\Support\OrderSettlement;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class CheckoutController extends Controller
 {
@@ -154,6 +152,7 @@ class CheckoutController extends Controller
             'formatted_total_amount' => $totalAmount > 0 ? 'Rp'.number_format($totalAmount, 0, ',', '.') : 'Gratis',
             'idempotencyKey' => (string) Str::uuid(),
             'orderSuccess' => session('order_success'),
+            'midtransEnabled' => Midtrans::isConfigured(),
         ]);
     }
 
@@ -348,7 +347,7 @@ class CheckoutController extends Controller
                 ]);
 
                 if ($isFree) {
-                    $orderSuccess = $this->issueTicketsAndNotify(
+                    $orderSuccess = OrderSettlement::issueTicketsAndNotify(
                         $order,
                         $event,
                         $user,
@@ -434,8 +433,35 @@ class CheckoutController extends Controller
         $payment = $order->payment;
         $method = $payment?->method ?? 'QRIS';
         $totalAmount = (float) $order->total_amount;
+        $midtransEnabled = Midtrans::isConfigured();
+        $midtransError = null;
 
-        // Data simulasi pembayaran realistis sesuai metode pilihan
+        // Buat Snap Token Midtrans secara lazy di luar DB lock dan simpan agar refresh halaman tidak membuat token ganda
+        if ($order->status === 'PENDING' && $midtransEnabled && $totalAmount > 0) {
+            if (! $payment) {
+                $payment = Payment::create([
+                    'order_id' => $order->id,
+                    'payment_reference' => 'PAY-'.date('Ymd').'-'.strtoupper(Str::random(8)),
+                    'method' => $method,
+                    'status' => 'PENDING',
+                    'amount' => $totalAmount,
+                ]);
+            }
+
+            if (empty($payment->snap_token)) {
+                try {
+                    $snap = Midtrans::createSnapTransaction($order, $order->items->all());
+                    $payment->forceFill([
+                        'snap_token' => $snap['token'],
+                        'snap_redirect_url' => $snap['redirect_url'],
+                    ])->save();
+                } catch (RuntimeException $exception) {
+                    $midtransError = $exception->getMessage();
+                }
+            }
+        }
+
+        // Data simulasi pembayaran realistis sesuai metode pilihan (fallback ketika Midtrans belum diaktifkan)
         $numericHash = sprintf('%010u', crc32($order->order_reference.($payment?->payment_reference ?? '')));
         $vaNumber = '8808'.substr($numericHash, 0, 10).substr(sprintf('%04u', abs(crc32($order->id)) % 10000), 0, 2);
         $qrisPayload = sprintf(
@@ -494,9 +520,163 @@ class CheckoutController extends Controller
                 'vaNumber' => $vaNumber,
                 'vaBanks' => ['BCA Virtual Account', 'Mandiri Virtual Account', 'BRI Virtual Account', 'BNI Virtual Account'],
                 'cardAuthRef' => '3DS-'.strtoupper(substr(md5($order->order_reference), 0, 8)),
+                'gatewayPaymentTypeLabel' => Midtrans::formatPaymentTypeLabel($payment?->gateway_payment_type),
+                'gatewayStatus' => $payment?->gateway_status,
+            ],
+            'midtrans' => [
+                'enabled' => $midtransEnabled,
+                'isProduction' => Midtrans::isProduction(),
+                'clientKey' => $midtransEnabled ? Midtrans::clientKey() : null,
+                'snapScriptUrl' => $midtransEnabled ? Midtrans::snapScriptUrl() : null,
+                'snapToken' => $midtransEnabled ? $payment?->snap_token : null,
+                'redirectUrl' => $midtransEnabled ? $payment?->snap_redirect_url : null,
+                'error' => $midtransError,
             ],
             'serverNowIso' => now()->timezone(config('app.timezone'))->toIso8601String(),
         ]);
+    }
+
+    /**
+     * Sinkronisasi status transaksi terbaru dari Midtrans Status API (fallback jika webhook tertunda atau lokal).
+     */
+    public function syncPayment(Request $request, string $orderReference): RedirectResponse
+    {
+        $user = $request->user();
+
+        $order = Order::query()
+            ->where('order_reference', $orderReference)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if (! $order) {
+            return redirect()->route('dashboard')->with('error', 'Pesanan tidak ditemukan.');
+        }
+
+        if ($order->status === 'PAID') {
+            return redirect()
+                ->route('my-tickets.show', $orderReference)
+                ->with('success', 'Pembayaran pesanan ini sudah lunas. E-tiket Anda siap digunakan.');
+        }
+
+        if ($order->status !== 'PENDING') {
+            return redirect()
+                ->route('orders.show', $orderReference)
+                ->with('error', 'Pesanan ini sudah tidak berada dalam status menunggu pembayaran.');
+        }
+
+        if (! Midtrans::isConfigured()) {
+            return redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('error', 'Payment gateway Midtrans belum aktif pada konfigurasi server.');
+        }
+
+        $gatewayStatus = Midtrans::fetchTransactionStatus($orderReference);
+
+        if ($gatewayStatus === null) {
+            return redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('error', 'Status pembayaran belum tercatat di Midtrans. Silakan selesaikan pembayaran melalui tombol Bayar Sekarang.');
+        }
+
+        $transactionStatus = (string) ($gatewayStatus['transaction_status'] ?? '');
+        $fraudStatus = isset($gatewayStatus['fraud_status']) ? (string) $gatewayStatus['fraud_status'] : null;
+        $classification = Midtrans::classifyTransactionStatus($transactionStatus, $fraudStatus);
+        $gatewayData = [
+            'transaction_id' => isset($gatewayStatus['transaction_id']) ? (string) $gatewayStatus['transaction_id'] : null,
+            'payment_type' => isset($gatewayStatus['payment_type']) ? (string) $gatewayStatus['payment_type'] : null,
+            'transaction_status' => $transactionStatus,
+        ];
+        $grossAmount = (float) ($gatewayStatus['gross_amount'] ?? 0);
+
+        $outcome = DB::transaction(function () use ($user, $orderReference, $classification, $gatewayData, $grossAmount, $request): string {
+            $lockedOrder = Order::query()
+                ->with(['event', 'user', 'items.ticketType', 'payment'])
+                ->where('order_reference', $orderReference)
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedOrder) {
+                return 'not_found';
+            }
+
+            if ($lockedOrder->status === 'PAID') {
+                return 'paid';
+            }
+
+            if ($lockedOrder->status !== 'PENDING') {
+                return 'invalid_status';
+            }
+
+            if ($classification === 'paid') {
+                if (abs((float) $lockedOrder->total_amount - $grossAmount) >= 1.0) {
+                    return 'amount_mismatch';
+                }
+
+                $mappedMethod = Midtrans::mapPaymentMethod($gatewayData['payment_type']);
+                OrderSettlement::markLockedOrderPaid($lockedOrder, $mappedMethod, $gatewayData);
+
+                AuditLog::record(
+                    action: 'payment.midtrans_synced',
+                    actorId: $user->id,
+                    subjectType: 'order',
+                    subjectId: $lockedOrder->id,
+                    metadata: [
+                        'order_reference' => $lockedOrder->order_reference,
+                        'transaction_id' => $gatewayData['transaction_id'],
+                        'payment_type' => $gatewayData['payment_type'],
+                    ],
+                    ipAddress: $request->ip(),
+                );
+
+                return 'paid';
+            }
+
+            if ($classification === 'expired' || $classification === 'cancelled') {
+                $targetStatus = $classification === 'expired' ? 'EXPIRED' : 'CANCELLED';
+                OrderSettlement::failLockedOrderAndRestoreQuota($lockedOrder, $targetStatus, $gatewayData);
+
+                return strtolower($targetStatus);
+            }
+
+            if ($lockedOrder->payment) {
+                $mappedMethod = Midtrans::mapPaymentMethod($gatewayData['payment_type']);
+                $updates = [
+                    'gateway_transaction_id' => $gatewayData['transaction_id'] ?: $lockedOrder->payment->gateway_transaction_id,
+                    'gateway_payment_type' => $gatewayData['payment_type'] ?: $lockedOrder->payment->gateway_payment_type,
+                    'gateway_status' => $gatewayData['transaction_status'],
+                ];
+
+                if ($mappedMethod !== null) {
+                    $updates['method'] = $mappedMethod;
+                }
+
+                $lockedOrder->payment->forceFill($updates)->save();
+            }
+
+            return 'pending';
+        });
+
+        return match ($outcome) {
+            'paid' => redirect()
+                ->route('my-tickets.show', $orderReference)
+                ->with('success', 'Pembayaran berhasil diverifikasi via Midtrans! E-tiket resmi Anda kini telah aktif.'),
+            'expired' => redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('error', 'Transaksi di Midtrans telah kedaluwarsa. Kuota tiket telah dikembalikan.'),
+            'cancelled' => redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('error', 'Pembayaran dibatalkan atau ditolak oleh Midtrans. Kuota tiket telah dikembalikan.'),
+            'amount_mismatch' => redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('error', 'Nominal pembayaran tidak cocok dengan tagihan pesanan. Hubungi penyelenggara atau admin.'),
+            'invalid_status' => redirect()
+                ->route('orders.show', $orderReference)
+                ->with('error', 'Pesanan ini sudah tidak dapat diperbarui.'),
+            default => redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('success', 'Status terbaru: pembayaran masih menunggu penyelesaian di Midtrans. Selesaikan transfer lalu cek kembali.'),
+        };
     }
 
     /**
@@ -504,11 +684,17 @@ class CheckoutController extends Controller
      */
     public function confirmPayment(Request $request, string $orderReference): RedirectResponse
     {
+        if (Midtrans::isConfigured()) {
+            return redirect()
+                ->route('orders.pay', $orderReference)
+                ->with('error', 'Konfirmasi manual tidak tersedia saat payment gateway Midtrans aktif. Selesaikan pembayaran melalui Midtrans.');
+        }
+
         $user = $request->user();
 
         $outcome = DB::transaction(function () use ($user, $orderReference): array {
             $order = Order::query()
-                ->with(['event', 'items.ticketType', 'payment'])
+                ->with(['event', 'user', 'items.ticketType', 'payment'])
                 ->where('order_reference', $orderReference)
                 ->where('user_id', $user->id)
                 ->lockForUpdate()
@@ -528,42 +714,12 @@ class CheckoutController extends Controller
             }
 
             if ($order->expires_at && $order->expires_at->isPast()) {
-                $this->expireLockedOrder($order);
+                OrderSettlement::failLockedOrderAndRestoreQuota($order, 'EXPIRED');
 
                 return ['state' => 'expired', 'order' => $order];
             }
 
-            $now = now();
-            $order->forceFill([
-                'status' => 'PAID',
-                'paid_at' => $now,
-            ])->save();
-
-            $paymentMethod = $order->payment?->method ?? 'MOCK';
-
-            if ($order->payment) {
-                $order->payment->forceFill([
-                    'status' => 'SUCCESS',
-                    'paid_at' => $now,
-                ])->save();
-            } else {
-                Payment::create([
-                    'order_id' => $order->id,
-                    'payment_reference' => 'PAY-'.date('Ymd').'-'.strtoupper(Str::random(8)),
-                    'method' => $paymentMethod,
-                    'status' => 'SUCCESS',
-                    'amount' => $order->total_amount,
-                    'paid_at' => $now,
-                ]);
-            }
-
-            $this->issueTicketsAndNotify(
-                $order,
-                $order->event,
-                $user,
-                $order->items->all(),
-                $paymentMethod
-            );
+            OrderSettlement::markLockedOrderPaid($order);
 
             return ['state' => 'confirmed', 'order' => $order];
         });
@@ -633,6 +789,8 @@ class CheckoutController extends Controller
                 ->with('error', 'Hanya pesanan yang masih menunggu pembayaran yang dapat dibatalkan.');
         }
 
+        Midtrans::cancelTransaction($orderReference);
+
         return redirect()
             ->route('orders.show', $orderReference)
             ->with('success', 'Pesanan berhasil dibatalkan dan kuota tiket telah dikembalikan.');
@@ -655,113 +813,6 @@ class CheckoutController extends Controller
     }
 
     /**
-     * Terbitkan tiket, simpan notifikasi, dan antrekan email konfirmasi setelah pembayaran lunas.
-     *
-     * @param  list<OrderItem>  $orderItems
-     * @return array<string, mixed>
-     */
-    private function issueTicketsAndNotify(
-        Order $order,
-        Event $event,
-        User $user,
-        array $orderItems,
-        string $paymentMethod
-    ): array {
-        $attendeeName = $order->attendee_name ?: $user->name;
-        $attendeeEmail = $order->attendee_email ?: $user->email;
-        $attendeePhone = $order->attendee_phone ?: $user->phone;
-
-        $allTicketNames = [];
-        $tickets = [];
-        $totalQuantity = 0;
-
-        foreach ($orderItems as $orderItem) {
-            $ticketTypeName = $orderItem->ticketType?->name ?? 'Tiket Acara';
-            $qty = (int) $orderItem->quantity;
-            $totalQuantity += $qty;
-            $allTicketNames[] = $ticketTypeName.' ('.$qty.'x)';
-
-            for ($i = 1; $i <= $qty; $i++) {
-                $ticketCode = 'HJR-TKT-'.date('Y').'-'.strtoupper(Str::random(8));
-
-                $ticket = Ticket::create([
-                    'order_id' => $order->id,
-                    'order_item_id' => $orderItem->id,
-                    'holder_user_id' => $user->id,
-                    'ticket_code' => $ticketCode,
-                    'attendee_name' => $attendeeName,
-                    'attendee_email' => $attendeeEmail,
-                    'attendee_phone' => $attendeePhone,
-                    'status' => 'ACTIVE',
-                ]);
-
-                $tickets[] = [
-                    'code' => $ticket->ticket_code,
-                    'attendee_name' => $ticket->attendee_name,
-                    'attendee_email' => $ticket->attendee_email,
-                    'attendee_phone' => $ticket->attendee_phone,
-                    'ticket_type_name' => $ticketTypeName,
-                ];
-            }
-        }
-
-        DB::table('notifications')->insert([
-            'id' => Str::uuid()->toString(),
-            'user_id' => $user->id,
-            'type' => 'PAYMENT_SUCCESS',
-            'title' => 'Pembayaran Tiket Berhasil!',
-            'message' => 'Pesanan '.$order->order_reference.' untuk event '.$event->title.' telah berhasil dibayar. E-tiket sudah aktif.',
-            'action_url' => '/my-tickets/'.$order->order_reference,
-            'created_at' => now(),
-        ]);
-
-        $startCarbon = Carbon::parse($event->starts_at)->timezone(config('app.timezone'))->locale('id');
-        $endCarbon = Carbon::parse($event->ends_at)->timezone(config('app.timezone'))->locale('id');
-        $eventLocation = $event->venue_name ?: ($event->event_type === 'ONLINE' ? 'Online Event' : 'Lokasi Diumumkan');
-        $totalAmount = (float) $order->total_amount;
-        $formattedTotal = $totalAmount > 0 ? 'Rp'.number_format($totalAmount, 0, ',', '.') : 'Gratis';
-        $ticketSummary = implode(', ', $allTicketNames);
-
-        $mailPayload = [
-            'buyerName' => $user->name,
-            'attendeeName' => $attendeeName,
-            'orderReference' => $order->order_reference,
-            'eventTitle' => $event->title,
-            'eventSlug' => $event->slug,
-            'eventDate' => $startCarbon->translatedFormat('l, d F Y'),
-            'eventTime' => $startCarbon->format('H:i').' - '.$endCarbon->format('H:i').' WIB',
-            'eventLocation' => $eventLocation,
-            'startsAtIso' => $event->starts_at?->toIso8601String() ?? Carbon::parse($event->starts_at)->toIso8601String(),
-            'endsAtIso' => $event->ends_at?->toIso8601String() ?? Carbon::parse($event->ends_at)->toIso8601String(),
-            'ticketSummary' => $ticketSummary,
-            'totalAmountFormatted' => $formattedTotal,
-            'paymentMethod' => $paymentMethod,
-            'tickets' => $tickets,
-            'ticketUrl' => url('/my-tickets/'.$order->order_reference),
-            'orderUrl' => url('/orders/'.$order->order_reference),
-        ];
-
-        Mail::to($user->email)->send((new OrderConfirmedMail($mailPayload))->afterCommit());
-
-        $normalizedAttendeeEmail = mb_strtolower(trim((string) $attendeeEmail));
-        if ($normalizedAttendeeEmail !== '' && $normalizedAttendeeEmail !== mb_strtolower(trim((string) $user->email))) {
-            Mail::to($normalizedAttendeeEmail)->send((new AttendeeTicketMail($mailPayload))->afterCommit());
-        }
-
-        return [
-            'order_reference' => $order->order_reference,
-            'event_title' => $event->title,
-            'event_date' => $startCarbon->translatedFormat('l, d F Y'),
-            'event_location' => $eventLocation,
-            'ticket_name' => $ticketSummary,
-            'quantity' => $totalQuantity,
-            'total_amount' => $formattedTotal,
-            'primary_ticket_code' => $tickets[0]['code'] ?? $order->order_reference,
-            'tickets' => $tickets,
-        ];
-    }
-
-    /**
      * Kedaluwarsakan pesanan PENDING dan kembalikan kuota tiket dalam transaksi terkunci.
      */
     private function expireOrderAndRestoreQuota(string $orderId): void
@@ -777,33 +828,7 @@ class CheckoutController extends Controller
                 return;
             }
 
-            $this->expireLockedOrder($lockedOrder);
+            OrderSettlement::failLockedOrderAndRestoreQuota($lockedOrder, 'EXPIRED');
         });
-    }
-
-    /**
-     * Kedaluwarsakan objek Order yang sudah dikunci (lockForUpdate) di dalam transaksi aktif.
-     */
-    private function expireLockedOrder(Order $order): void
-    {
-        $order->forceFill(['status' => 'EXPIRED'])->save();
-
-        DB::table('payments')
-            ->where('order_id', $order->id)
-            ->where('status', 'PENDING')
-            ->update([
-                'status' => 'FAILED',
-                'updated_at' => now(),
-            ]);
-
-        OrderQuota::restoreForOrder($order);
-
-        InAppNotification::send(
-            userId: $order->user_id,
-            type: 'PAYMENT_FAILED',
-            title: 'Pesanan Tiket Kedaluwarsa',
-            message: "Batas waktu pembayaran pesanan {$order->order_reference} untuk event \"{$order->event?->title}\" telah berakhir. Kuota tiket telah dikembalikan.",
-            actionUrl: '/dashboard#pesanan',
-        );
     }
 }

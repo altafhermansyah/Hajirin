@@ -62,7 +62,8 @@ class UserProfileController extends Controller
         ];
 
         // Unggah foto profil baru dari perangkat
-        if ($request->hasFile('avatar')) {
+        $hasNewAvatar = $request->hasFile('avatar');
+        if ($hasNewAvatar) {
             if ($user->avatar_path && Str::startsWith($user->avatar_path, '/storage/avatars/')) {
                 $oldPath = str_replace('/storage/', '', $user->avatar_path);
                 Storage::disk('public')->delete($oldPath);
@@ -74,7 +75,10 @@ class UserProfileController extends Controller
 
         $user->update($updateData);
 
-        return back()->with('success', 'Profil kamu berhasil diperbarui.');
+        return back()->with(
+            'success',
+            $hasNewAvatar ? 'Profil dan foto berhasil diperbarui.' : 'Data profil berhasil diperbarui.'
+        );
     }
 
     /**

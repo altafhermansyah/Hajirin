@@ -74,8 +74,8 @@ class AuthenticationTest extends TestCase
             'name' => 'John Doe',
             'email' => 'johndoe@example.com',
             'phone' => '081234567890',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
             'terms' => true,
         ]);
 
@@ -88,6 +88,21 @@ class AuthenticationTest extends TestCase
             'phone' => '081234567890',
             'role' => 'USER',
         ]);
+    }
+
+    public function test_registration_rejects_weak_passwords(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Weak Pass',
+            'email' => 'weakpass@example.com',
+            'phone' => '081234567890',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => true,
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('password');
     }
 
     public function test_registration_requires_password_confirmation(): void

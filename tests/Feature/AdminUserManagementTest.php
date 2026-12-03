@@ -99,7 +99,7 @@ class AdminUserManagementTest extends TestCase
             'phone' => '08123456789',
             'role' => 'ADMIN',
             'status' => 'ACTIVE',
-            'password' => 'secret12345',
+            'password' => 'Secret12345!',
         ]);
 
         $response->assertRedirect();
@@ -113,7 +113,7 @@ class AdminUserManagementTest extends TestCase
         ]);
 
         $createdUser = User::where('email', 'newstaff@example.com')->first();
-        $this->assertTrue(Hash::check('secret12345', $createdUser->password));
+        $this->assertTrue(Hash::check('Secret12345!', $createdUser->password));
     }
 
     public function test_admin_can_update_user_and_role(): void

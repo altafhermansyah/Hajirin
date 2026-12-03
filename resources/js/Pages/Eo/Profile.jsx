@@ -16,6 +16,7 @@ export default function EoProfile({
 }) {
     const { auth, flash } = usePage().props;
     const fileInputRef = useRef(null);
+    const avatarBlobUrlRef = useRef(null);
     const [avatarPreview, setAvatarPreview] = useState(
         profile.avatarPath || auth?.user?.avatar_path || null
     );
@@ -31,11 +32,24 @@ export default function EoProfile({
         setAvatarPreview(profile.avatarPath || auth?.user?.avatar_path || null);
     }, [profile.avatarPath, auth?.user?.avatar_path]);
 
+    useEffect(() => {
+        return () => {
+            if (avatarBlobUrlRef.current) {
+                URL.revokeObjectURL(avatarBlobUrlRef.current);
+            }
+        };
+    }, []);
+
     const handleAvatarChange = (e) => {
         const file = e.target.files?.[0];
         if (file) {
+            if (avatarBlobUrlRef.current) {
+                URL.revokeObjectURL(avatarBlobUrlRef.current);
+            }
+            const nextUrl = URL.createObjectURL(file);
+            avatarBlobUrlRef.current = nextUrl;
             setData('avatar', file);
-            setAvatarPreview(URL.createObjectURL(file));
+            setAvatarPreview(nextUrl);
         }
     };
 

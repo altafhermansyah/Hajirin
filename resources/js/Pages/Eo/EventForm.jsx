@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import EoLayout from '../../Layouts/EoLayout';
 import {
@@ -78,6 +78,15 @@ export default function EventForm({
 
     const [bannerPreview, setBannerPreview] = useState(event?.banner_path || null);
     const [processingAction, setProcessingAction] = useState(null);
+    const bannerBlobUrlRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            if (bannerBlobUrlRef.current) {
+                URL.revokeObjectURL(bannerBlobUrlRef.current);
+            }
+        };
+    }, []);
 
     const updateField = (key, value) => {
         setFormData((prev) => ({
@@ -90,7 +99,12 @@ export default function EventForm({
         const file = e.target.files?.[0] || null;
         updateField('banner', file);
         if (file) {
-            setBannerPreview(URL.createObjectURL(file));
+            if (bannerBlobUrlRef.current) {
+                URL.revokeObjectURL(bannerBlobUrlRef.current);
+            }
+            const nextUrl = URL.createObjectURL(file);
+            bannerBlobUrlRef.current = nextUrl;
+            setBannerPreview(nextUrl);
         }
     };
 

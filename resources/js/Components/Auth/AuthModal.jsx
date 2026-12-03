@@ -4,6 +4,7 @@ import { Dialog, DialogContent } from '../ui/Dialog';
 import { Button } from '../ui/Button';
 import { InputGroup } from '../ui/Input';
 import { Label } from '../ui/Label';
+import PasswordRequirements from './PasswordRequirements';
 import { Mail, Lock, User, Phone, Eye, EyeOff, AlertCircle, ArrowRight } from 'lucide-react';
 
 function GoogleIcon() {
@@ -38,6 +39,7 @@ export default function AuthModal({
     const [view, setView] = useState(initialView);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [shakeLoginFields, setShakeLoginFields] = useState(false);
     const titleId = useId();
 
     const loginForm = useForm({
@@ -76,12 +78,16 @@ export default function AuthModal({
 
     const handleLoginSubmit = (e) => {
         e.preventDefault();
+        setShakeLoginFields(false);
         loginForm.post('/login', {
             preserveScroll: true,
             onSuccess: () => {
                 loginForm.reset('password');
                 onClose();
                 onSuccess?.();
+            },
+            onError: () => {
+                setShakeLoginFields(true);
             },
         });
     };
@@ -207,23 +213,32 @@ export default function AuthModal({
                                         Lupa kata sandi?
                                     </Link>
                                 </div>
-                                <InputGroup
-                                    id="login-password"
-                                    name="password"
-                                    icon={Lock}
-                                    type={showPassword ? 'text' : 'password'}
-                                    autoComplete="current-password"
-                                    enterKeyHint="done"
-                                    placeholder="Masukkan kata sandi"
-                                    value={loginForm.data.password}
-                                    onChange={(e) => {
-                                        loginForm.setData('password', e.target.value);
-                                        if (loginForm.errors.password) loginForm.clearErrors('password');
-                                    }}
-                                    required
-                                    aria-invalid={!!loginForm.errors.password}
-                                    aria-describedby={loginForm.errors.password ? 'login-password-error' : undefined}
-                                    error={!!loginForm.errors.password}
+                                <div
+                                    className={
+                                        shakeLoginFields &&
+                                        (loginForm.errors.password || loginForm.errors.email)
+                                            ? 'animate-field-shake'
+                                            : undefined
+                                    }
+                                    onAnimationEnd={() => setShakeLoginFields(false)}
+                                >
+                                    <InputGroup
+                                        id="login-password"
+                                        name="password"
+                                        icon={Lock}
+                                        type={showPassword ? 'text' : 'password'}
+                                        autoComplete="current-password"
+                                        enterKeyHint="done"
+                                        placeholder="Masukkan kata sandi"
+                                        value={loginForm.data.password}
+                                        onChange={(e) => {
+                                            loginForm.setData('password', e.target.value);
+                                            if (loginForm.errors.password) loginForm.clearErrors('password');
+                                        }}
+                                        required
+                                        aria-invalid={!!(loginForm.errors.password || loginForm.errors.email)}
+                                        aria-describedby={loginForm.errors.password ? 'login-password-error' : undefined}
+                                        error={!!(loginForm.errors.password || loginForm.errors.email)}
                                     rightElement={
                                         <button
                                             type="button"
@@ -238,7 +253,8 @@ export default function AuthModal({
                                             )}
                                         </button>
                                     }
-                                />
+                                    />
+                                </div>
                                 {loginForm.errors.password && (
                                     <p
                                         id="login-password-error"
@@ -424,6 +440,7 @@ export default function AuthModal({
                                         {registerForm.errors.password}
                                     </p>
                                 )}
+                                <PasswordRequirements password={registerForm.data.password} />
                             </div>
 
                             {/* Password Confirmation */}

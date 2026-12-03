@@ -30,6 +30,7 @@ use App\Http\Controllers\Eo\EoStaffController;
 use App\Http\Controllers\EoApplicationController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StaffCheckInController;
@@ -99,8 +100,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('throttle:10,1')
         ->name('ticket-transfers.accept');
 
-    // Route Pembayaran Simulasi & Detail Pesanan / Invoice & Pengajuan Refund
+    // Route Pembayaran (Midtrans Snap / Simulasi) & Detail Pesanan / Invoice & Pengajuan Refund
     Route::get('/orders/{orderReference}/pay', [CheckoutController::class, 'pay'])->name('orders.pay');
+    Route::post('/orders/{orderReference}/sync-payment', [CheckoutController::class, 'syncPayment'])
+        ->middleware('throttle:checkout')
+        ->name('orders.sync-payment');
     Route::post('/orders/{orderReference}/confirm-payment', [CheckoutController::class, 'confirmPayment'])
         ->middleware('throttle:checkout')
         ->name('orders.confirm-payment');
@@ -169,6 +173,11 @@ Route::get('/kebijakan-privasi', fn () => Inertia::render('Legal/Privacy')->with
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 Route::get('/llms.txt', [SeoController::class, 'llms'])->name('seo.llms');
+
+// Webhook Notifikasi Pembayaran Midtrans (tanpa CSRF, diverifikasi dengan SHA-512 signature)
+Route::post('/webhooks/midtrans', MidtransWebhookController::class)
+    ->middleware('throttle:60,1')
+    ->name('webhooks.midtrans');
 
 // Route Event Organizer (EO) Dashboard & Manajemen Event/Tiket
 Route::middleware(['auth', 'active', 'eo'])->prefix('eo')->name('eo.')->group(function () {

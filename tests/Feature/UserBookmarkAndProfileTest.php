@@ -117,15 +117,15 @@ class UserBookmarkAndProfileTest extends TestCase
         $response = $this->actingAs($user)->post('/reset-password', [
             'token' => $token,
             'email' => 'gantisandi@example.com',
-            'password' => 'password_baru_456',
-            'password_confirmation' => 'password_baru_456',
+            'password' => 'PasswordBaru456!',
+            'password_confirmation' => 'PasswordBaru456!',
         ]);
 
         $response->assertRedirect(route('dashboard').'#profil');
         $response->assertSessionHas('password_reset_completed', true);
 
         $user->refresh();
-        $this->assertTrue(Hash::check('password_baru_456', $user->password));
+        $this->assertTrue(Hash::check('PasswordBaru456!', $user->password));
         $this->assertNotNull($user->password_changed_at);
     }
 
@@ -204,7 +204,7 @@ class UserBookmarkAndProfileTest extends TestCase
         $event = Event::where('status', 'PUBLISHED')->firstOrFail();
 
         $response = $this->actingAs($user)->post("/events/{$event->slug}/bookmark");
-        $response->assertSessionHas('success', 'Penanda telah berhasil dan tersimpan di halaman bookmark!');
+        $response->assertSessionHas('success', "\"{$event->title}\" berhasil disimpan ke daftar event.");
 
         $this->assertDatabaseHas('bookmarks', [
             'user_id' => $user->id,

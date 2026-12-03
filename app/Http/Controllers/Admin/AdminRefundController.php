@@ -19,7 +19,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -201,12 +200,16 @@ class AdminRefundController extends Controller
 
             $amountFormatted = Format::rupiah((float) $refund->amount);
 
+            $orderActionUrl = $refund->order?->order_reference
+                ? '/orders/'.$refund->order->order_reference
+                : '/dashboard#pesanan';
+
             InAppNotification::send(
                 userId: $refund->requested_by,
                 type: 'REFUND_UPDATED',
                 title: 'Pengembalian Dana Disetujui!',
                 message: "Permohonan pengembalian dana sebesar {$amountFormatted} untuk pesanan #{$refund->order?->order_reference} telah disetujui. Catatan: {$resolutionNote}",
-                actionUrl: '/dashboard',
+                actionUrl: $orderActionUrl,
             );
 
             if ($refund->requestedByUser) {
@@ -268,16 +271,17 @@ class AdminRefundController extends Controller
                 'processed_at' => now(),
             ])->save();
 
-            // Kirim notifikasi
-            DB::table('notifications')->insert([
-                'id' => Str::uuid()->toString(),
-                'user_id' => $refund->requested_by,
-                'type' => 'REFUND_UPDATED',
-                'title' => 'Permohonan Pengembalian Dana Belum Disetujui',
-                'message' => "Permohonan refund untuk pesanan #{$refund->order?->order_reference} belum dapat disetujui. Catatan: {$validated['resolution_note']}",
-                'action_url' => '/dashboard',
-                'created_at' => now(),
-            ]);
+            $orderActionUrl = $refund->order?->order_reference
+                ? '/orders/'.$refund->order->order_reference
+                : '/dashboard#pesanan';
+
+            InAppNotification::send(
+                userId: $refund->requested_by,
+                type: 'REFUND_UPDATED',
+                title: 'Permohonan Pengembalian Dana Belum Disetujui',
+                message: "Permohonan refund untuk pesanan #{$refund->order?->order_reference} belum dapat disetujui. Catatan: {$validated['resolution_note']}",
+                actionUrl: $orderActionUrl,
+            );
 
             if ($refund->requestedByUser) {
                 Mail::to($refund->requestedByUser->email)->send(

@@ -26,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
             '192.168.0.0/16',
         ]);
         $middleware->redirectGuestsTo('/');
+        $middleware->validateCsrfTokens(except: [
+            'webhooks/midtrans',
+        ]);
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'admin' => EnsureUserIsAdmin::class,
@@ -37,13 +40,13 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*', 'webhooks/*') || $request->expectsJson(),
         );
 
         $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
             $status = $response->getStatusCode();
 
-            if ($request->is('api/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
+            if ($request->is('api/*', 'webhooks/*') || ($request->expectsJson() && ! $request->header('X-Inertia'))) {
                 return $response;
             }
 

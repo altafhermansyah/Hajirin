@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertCircle, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import PasswordRequirements from '../../Components/Auth/PasswordRequirements';
 
 export default function ResetPassword({ token = '', email = '' }) {
     const [showPassword, setShowPassword] = useState(false);
@@ -100,6 +101,7 @@ export default function ResetPassword({ token = '', email = '' }) {
                                     <span>{form.errors.password}</span>
                                 </p>
                             )}
+                            <PasswordRequirements password={form.data.password} />
                         </div>
 
                         <div>

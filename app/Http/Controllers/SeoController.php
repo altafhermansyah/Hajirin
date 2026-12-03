@@ -31,6 +31,7 @@ class SeoController extends Controller
             '/reset-password',
             '/auth/google',
             '/notifications',
+            '/webhooks',
         ];
 
         $lines = [

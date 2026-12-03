@@ -34,6 +34,7 @@ export default function Checkout({
     formatted_total_amount = 'Rp0',
     idempotencyKey = '',
     orderSuccess = null,
+    midtransEnabled = false,
 }) {
     const [copiedCode, setCopiedCode] = useState(null);
     const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
@@ -497,7 +498,9 @@ export default function Checkout({
                                 </h2>
                                 <p className="text-xs text-slate-500 mt-1 mb-5">
                                     {computedTotalAmount > 0
-                                        ? 'Setelah klik lanjutkan, pesanan akan menahan kuota tiket selama 15 menit hingga pembayaran simulasi diselesaikan.'
+                                        ? midtransEnabled
+                                            ? 'Setelah klik lanjutkan, kuota tiket ditahan selama 15 menit dan kamu dapat memilih kanal pembayaran di Midtrans.'
+                                            : 'Setelah klik lanjutkan, pesanan akan menahan kuota tiket selama 15 menit hingga pembayaran diselesaikan.'
                                         : 'Tiket gratis langsung diterbitkan secara instan setelah konfirmasi pemesanan.'}
                                 </p>
 

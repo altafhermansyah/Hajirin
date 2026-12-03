@@ -1,6 +1,7 @@
 @extends('emails.layouts.hajirin', [
     'subject' => 'Pemberitahuan Pembatalan Event: ' . $eventTitle,
     'categoryLabel' => 'Pembatalan Event',
+    'accentColor' => '#D97706',
     'preheader' => "Event {$eventTitle} telah dibatalkan. Lihat panduan pengembalian dana untuk pesanan #{$orderReference}.",
 ])
 

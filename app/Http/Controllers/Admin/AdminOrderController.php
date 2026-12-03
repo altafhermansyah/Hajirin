@@ -5,14 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\Ticket;
 use App\Support\AuditLog;
+use App\Support\OrderSettlement;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -193,10 +192,11 @@ class AdminOrderController extends Controller
      */
     public function markAsPaid(Request $request, string $id): RedirectResponse
     {
-        $admin = $request->user();
-
         DB::transaction(function () use ($id): void {
-            $order = Order::with(['tickets', 'payment', 'items', 'user', 'event'])->where('id', $id)->lockForUpdate()->firstOrFail();
+            $order = Order::with(['tickets', 'payment', 'items.ticketType', 'user', 'event'])
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             if ($order->status === 'PAID') {
                 throw ValidationException::withMessages([
@@ -222,58 +222,16 @@ class AdminOrderController extends Controller
                 ]);
             }
 
-            $order->forceFill([
-                'status' => 'PAID',
-                'paid_at' => now(),
-            ])->save();
-
-            // Perbarui payment jika ada
-            if ($order->payment) {
-                $order->payment->forceFill([
-                    'status' => 'SUCCESS',
-                    'paid_at' => now(),
-                ])->save();
-            } else {
-                Payment::create([
-                    'order_id' => $order->id,
-                    'payment_reference' => 'ADMIN-CONFIRM-'.strtoupper(Str::random(6)),
-                    'method' => 'MOCK',
-                    'status' => 'SUCCESS',
-                    'amount' => $order->total_amount,
-                    'paid_at' => now(),
-                ]);
-            }
-
-            // Terbitkan tiket jika pesanan PENDING belum memiliki tiket; atau aktifkan tiket yang sudah ada
-            if ($order->tickets->isEmpty()) {
-                $attendeeName = $order->attendee_name ?: ($order->user?->name ?? 'Peserta');
-                $attendeeEmail = $order->attendee_email ?: ($order->user?->email ?? 'peserta@hajirin.local');
-                $attendeePhone = $order->attendee_phone ?: $order->user?->phone;
-
-                foreach ($order->items as $item) {
-                    for ($i = 1; $i <= (int) $item->quantity; $i++) {
-                        Ticket::create([
-                            'order_id' => $order->id,
-                            'order_item_id' => $item->id,
-                            'holder_user_id' => $order->user_id,
-                            'ticket_code' => 'HJR-TKT-'.date('Y').'-'.strtoupper(Str::random(8)),
-                            'attendee_name' => $attendeeName,
-                            'attendee_email' => $attendeeEmail,
-                            'attendee_phone' => $attendeePhone,
-                            'status' => 'ACTIVE',
-                        ]);
-                    }
-                }
-            } else {
-                foreach ($order->tickets as $ticket) {
-                    if ($ticket->status !== 'USED') {
-                        $ticket->forceFill([
-                            'status' => 'ACTIVE',
-                            'holder_user_id' => $ticket->holder_user_id ?: $order->user_id,
-                        ])->save();
-                    }
+            foreach ($order->tickets as $ticket) {
+                if ($ticket->status !== 'USED') {
+                    $ticket->forceFill([
+                        'status' => 'ACTIVE',
+                        'holder_user_id' => $ticket->holder_user_id ?: $order->user_id,
+                    ])->save();
                 }
             }
+
+            OrderSettlement::markLockedOrderPaid($order);
 
             AuditLog::record(
                 action: 'order.marked_paid',
@@ -284,17 +242,6 @@ class AdminOrderController extends Controller
                     'total_amount' => (float) $order->total_amount,
                 ],
             );
-
-            // Kirim notifikasi
-            DB::table('notifications')->insert([
-                'id' => Str::uuid()->toString(),
-                'user_id' => $order->user_id,
-                'type' => 'PAYMENT_SUCCESS',
-                'title' => 'Pembayaran Tiket Berhasil Dikonfirmasi!',
-                'message' => "Pembayaran untuk pesanan #{$order->order_reference} telah diverifikasi dan dikonfirmasi oleh Administrator. E-Tiket Anda kini aktif.",
-                'action_url' => '/dashboard',
-                'created_at' => now(),
-            ]);
         });
 
         return back()->with('success', 'Pesanan berhasil dikonfirmasi sebagai LUNAS (PAID) dan e-tiket telah diaktifkan.');

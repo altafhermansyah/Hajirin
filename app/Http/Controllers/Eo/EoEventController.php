@@ -310,8 +310,9 @@ class EoEventController extends Controller
 
         $oldBannerToDelete = null;
         $forcedPendingReview = false;
+        $finalStatus = null;
 
-        DB::transaction(function () use ($request, $user, $validated, $id, &$oldBannerToDelete, &$forcedPendingReview): void {
+        DB::transaction(function () use ($request, $user, $validated, $id, &$oldBannerToDelete, &$forcedPendingReview, &$finalStatus): void {
             $event = Event::where('id', $id)->lockForUpdate()->firstOrFail();
 
             if ($event->eo_id !== $user->id) {
@@ -495,13 +496,15 @@ class EoEventController extends Controller
                 'status' => $newStatus,
                 'rejection_reason' => $rejectionReason,
             ])->save();
+
+            $finalStatus = $newStatus;
         });
 
         if ($oldBannerToDelete !== null) {
             Storage::disk('public')->delete($oldBannerToDelete);
         }
 
-        $message = ($validated['submit_action'] === 'PENDING_REVIEW' || $forcedPendingReview)
+        $message = ($finalStatus === 'PENDING_REVIEW' || $forcedPendingReview)
             ? 'Perubahan event & tiket berhasil disimpan dan diajukan ke Admin untuk ditinjau.'
             : 'Perubahan data event dan jenis tiket berhasil diperbarui.';
 

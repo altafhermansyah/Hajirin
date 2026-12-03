@@ -14,6 +14,7 @@ export default function EmailVerificationModal({
     const [isSending, setIsSending] = useState(false);
     const [hasSentCode, setHasSentCode] = useState(false);
     const [sendStatus, setSendStatus] = useState(null);
+    const [shakeOtpField, setShakeOtpField] = useState(false);
     const inputRef = useRef(null);
     const inputId = useId();
     const hintId = useId();
@@ -38,6 +39,7 @@ export default function EmailVerificationModal({
 
     const handleVerify = (e) => {
         e.preventDefault();
+        setShakeOtpField(false);
         otpForm.post('/email/otp/verify', {
             preserveScroll: true,
             onSuccess: () => {
@@ -47,6 +49,9 @@ export default function EmailVerificationModal({
                 setCooldown(0);
                 onVerified?.();
                 onClose?.();
+            },
+            onError: () => {
+                setShakeOtpField(true);
             },
         });
     };
@@ -189,7 +194,12 @@ export default function EmailVerificationModal({
                             if (otpForm.errors.code) otpForm.clearErrors('code');
                         }}
                         placeholder="000000"
-                        className="h-12 w-full rounded-lg border border-slate-200 bg-slate-50/50 px-4 text-center font-mono text-xl font-semibold tracking-[0.35em] text-slate-900 placeholder:text-slate-300 focus:border-brand-blue focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/15 transition"
+                        onAnimationEnd={() => setShakeOtpField(false)}
+                        className={`h-12 w-full rounded-lg border px-4 text-center font-mono text-xl font-semibold tracking-[0.35em] text-slate-900 placeholder:text-slate-300 focus:bg-white focus:outline-none focus:ring-2 transition ${
+                            otpForm.errors.code
+                                ? 'border-rose-400 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500/15'
+                                : 'border-slate-200 bg-slate-50/50 focus:border-brand-blue focus:ring-brand-blue/15'
+                        } ${shakeOtpField ? 'animate-field-shake' : ''}`}
                     />
 
                     {otpForm.errors.code && (

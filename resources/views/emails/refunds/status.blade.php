@@ -1,6 +1,7 @@
 @extends('emails.layouts.hajirin', [
     'subject' => $approved ? 'Pengembalian Dana Disetujui' : 'Pembaruan Pengajuan Refund',
     'categoryLabel' => 'Pengembalian Dana',
+    'accentColor' => $approved ? '#059669' : '#DC2626',
     'preheader' => "Status permohonan refund untuk pesanan #{$orderReference}.",
 ])
 

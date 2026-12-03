@@ -55,10 +55,9 @@ export default function Dashboard({ auth, dashboard }) {
 
     const [activeTab, setActiveTab] = useState(getInitialTab);
     const [avatarPreview, setAvatarPreview] = useState(user.avatar_path || null);
-    const [profileSuccessMsg, setProfileSuccessMsg] = useState(null);
-    const [bookmarkToast, setBookmarkToast] = useState(null);
     const [isVerifyModalOpen, setIsVerifyModalOpen] = useState(false);
     const fileInputRef = useRef(null);
+    const avatarBlobUrlRef = useRef(null);
 
     const profileForm = useForm({
         name: user.name || '',
@@ -81,6 +80,14 @@ export default function Dashboard({ auth, dashboard }) {
         setAvatarPreview(user.avatar_path || null);
     }, [user.avatar_path]);
 
+    useEffect(() => {
+        return () => {
+            if (avatarBlobUrlRef.current) {
+                URL.revokeObjectURL(avatarBlobUrlRef.current);
+            }
+        };
+    }, []);
+
     const myTickets = dashboard.myTickets || [];
     const incomingTransfers = dashboard.incomingTransfers || [];
     const bookmarkedEvents = dashboard.bookmarkedEvents || [];
@@ -94,14 +101,18 @@ export default function Dashboard({ auth, dashboard }) {
     const handleAvatarChange = (e) => {
         const file = e.target.files?.[0];
         if (file) {
+            if (avatarBlobUrlRef.current) {
+                URL.revokeObjectURL(avatarBlobUrlRef.current);
+            }
+            const nextUrl = URL.createObjectURL(file);
+            avatarBlobUrlRef.current = nextUrl;
             profileForm.setData('avatar', file);
-            setAvatarPreview(URL.createObjectURL(file));
+            setAvatarPreview(nextUrl);
         }
     };
 
     const handleUpdateProfile = (e) => {
         e.preventDefault();
-        setProfileSuccessMsg(null);
 
         profileForm.transform((data) => {
             const payload = {
@@ -122,26 +133,16 @@ export default function Dashboard({ auth, dashboard }) {
                     ...prev,
                     avatar: null,
                 }));
-                setProfileSuccessMsg('Profil dan foto berhasil diperbarui.');
-                setTimeout(() => setProfileSuccessMsg(null), 4000);
             },
         });
     };
 
-    const handleRemoveBookmark = (eventId, eventSlug, eventTitle) => {
+    const handleRemoveBookmark = (eventId, eventSlug) => {
         router.post(
             `/events/${eventId || eventSlug}/bookmark`,
             {},
             {
                 preserveScroll: true,
-                onSuccess: () => {
-                    setBookmarkToast(`"${eventTitle}" berhasil dihapus dari simpanan.`);
-                    setTimeout(() => setBookmarkToast(null), 3000);
-                },
-                onError: () => {
-                    setBookmarkToast('Gagal menghapus event dari simpanan.');
-                    setTimeout(() => setBookmarkToast(null), 3000);
-                },
             }
         );
     };
@@ -226,7 +227,6 @@ export default function Dashboard({ auth, dashboard }) {
                     )}
 
                     {flash?.error && <FlashBanner tone="error" message={flash.error} />}
-                    {bookmarkToast && <FlashBanner tone="info" message={bookmarkToast} />}
 
                     {/* Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -541,9 +541,7 @@ export default function Dashboard({ auth, dashboard }) {
                                                             tone={statusMeta.tone}
                                                             label={statusMeta.label}
                                                         />
-                                                        <NeutralTag className="font-mono uppercase">
-                                                            {order.paymentMethod}
-                                                        </NeutralTag>
+                                                        <NeutralTag>{order.paymentMethod}</NeutralTag>
                                                     </div>
                                                     <p className="font-medium text-sm text-slate-900">
                                                         {order.eventTitle}
@@ -607,16 +605,18 @@ export default function Dashboard({ auth, dashboard }) {
                                     </p>
                                 </Card>
                             )}
+                            {(dashboard.orderCount || 0) > recentOrders.length && (
+                                <p className="text-center text-xs text-slate-500">
+                                    Menampilkan {recentOrders.length} pesanan terbaru dari total{' '}
+                                    {dashboard.orderCount} pesanan.
+                                </p>
+                            )}
                         </div>
                     )}
 
                     {/* TAB 4: PENGATURAN PROFIL & AKUN */}
                     {activeTab === 'profil' && (
                         <div className="space-y-5">
-                            {profileSuccessMsg && (
-                                <FlashBanner tone="success" message={profileSuccessMsg} />
-                            )}
-
                             <Card as="form" onSubmit={handleUpdateProfile} className="p-6 sm:p-8 space-y-8">
                                 {/* Foto Profil */}
                                 <div className="space-y-4">

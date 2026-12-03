@@ -56,6 +56,10 @@ class ResetPasswordRequest extends FormRequest
             'password.required' => 'Kata sandi baru wajib diisi.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.mixed' => 'Kata sandi baru harus mengandung minimal satu huruf besar dan satu huruf kecil.',
+            'password.numbers' => 'Kata sandi baru harus mengandung minimal satu angka.',
+            'password.symbols' => 'Kata sandi baru harus mengandung minimal satu simbol atau karakter non-huruf.',
+            'password.uncompromised' => 'Kata sandi ini pernah muncul dalam kebocoran data. Gunakan kata sandi lain yang lebih aman.',
         ];
     }
 }

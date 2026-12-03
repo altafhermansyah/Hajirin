@@ -1,6 +1,7 @@
 @extends('emails.layouts.hajirin', [
     'subject' => $approved ? 'Event Resmi Tayang' : 'Event Memerlukan Revisi',
     'categoryLabel' => 'Moderasi Event',
+    'accentColor' => $approved ? '#059669' : '#DC2626',
     'preheader' => $approved
         ? "Event {$eventTitle} telah disetujui dan tayang di katalog publik Hajirin."
         : "Event {$eventTitle} memerlukan revisi sebelum dapat ditayangkan.",

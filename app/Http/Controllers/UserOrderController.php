@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreRefundRequest;
 use App\Models\Order;
 use App\Models\Refund;
+use App\Support\Midtrans;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ class UserOrderController extends Controller
                 'orders.created_at as order_created_at',
                 'orders.paid_at',
                 'payments.method as payment_method',
+                'payments.gateway_payment_type',
                 'payments.payment_reference',
                 'events.id as event_id',
                 'events.title as event_title',
@@ -158,7 +160,11 @@ class UserOrderController extends Controller
             'formattedTotalAmount' => $totalAmount > 0 ? 'Rp'.number_format($totalAmount, 0, ',', '.') : 'Gratis',
             'createdAt' => Carbon::parse($order->order_created_at)->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y • H:i').' WIB',
             'paidAt' => $order->paid_at ? Carbon::parse($order->paid_at)->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y • H:i').' WIB' : '-',
-            'paymentMethod' => $order->payment_method ?: ($totalAmount <= 0 ? 'FREE' : 'QRIS'),
+            'paymentMethod' => Midtrans::formatPaymentMethodLabel(
+                $order->payment_method,
+                $order->gateway_payment_type,
+                $totalAmount
+            ),
             'paymentReference' => $order->payment_reference ?: '-',
             'totalTickets' => $totalTickets,
             'hasTickets' => $ticketCount > 0,

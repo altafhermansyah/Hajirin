@@ -18,6 +18,11 @@ class Payment extends Model
         'status',
         'amount',
         'paid_at',
+        'snap_token',
+        'snap_redirect_url',
+        'gateway_transaction_id',
+        'gateway_payment_type',
+        'gateway_status',
     ];
 
     protected function casts(): array

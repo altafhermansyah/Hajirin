@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Navbar from '../../Components/Navbar';
 import QrCodeSvg from '../../Components/QrCodeSvg';
 import {
@@ -12,8 +12,11 @@ import {
     Clock,
     Copy,
     CreditCard,
+    ExternalLink,
+    Lock,
     MapPin,
     QrCode,
+    RefreshCw,
     ShieldCheck,
     XCircle,
 } from 'lucide-react';
@@ -35,12 +38,20 @@ export default function OrderPay({
     event = {},
     items = [],
     payment = {},
+    midtrans = {},
     serverNowIso = null,
 }) {
     const { flash } = usePage().props;
     const [copiedKey, setCopiedKey] = useState(null);
     const [isConfirming, setIsConfirming] = useState(false);
+    const [isSyncing, setIsSyncing] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
+    const [isOpeningSnap, setIsOpeningSnap] = useState(false);
+    const [snapReady, setSnapReady] = useState(
+        () => typeof window !== 'undefined' && Boolean(window.snap)
+    );
+    const [snapScriptError, setSnapScriptError] = useState(false);
+    const [snapFeedback, setSnapFeedback] = useState(null);
 
     const [clockOffsetMs] = useState(() => {
         if (!serverNowIso) return 0;
@@ -56,8 +67,8 @@ export default function OrderPay({
     });
 
     const isPending = order.status === 'PENDING' && secondsLeft > 0;
-    const isExpired = order.status === 'EXPIRED' || (order.status === 'PENDING' && secondsLeft <= 0);
     const isCancelled = order.status === 'CANCELLED';
+    const isMidtransActive = Boolean(midtrans?.enabled);
 
     useEffect(() => {
         if (order.status !== 'PENDING' || !expiresAtMs) return undefined;
@@ -72,12 +83,133 @@ export default function OrderPay({
         return () => clearInterval(interval);
     }, [order.status, expiresAtMs, clockOffsetMs]);
 
+    // Muat Midtrans snap.js secara dinamis hanya saat halaman bayar aktif
+    useEffect(() => {
+        if (!isMidtransActive || !isPending || !midtrans.snapScriptUrl || !midtrans.clientKey) {
+            return undefined;
+        }
+
+        if (typeof window !== 'undefined' && window.snap) {
+            setSnapReady(true);
+            setSnapScriptError(false);
+            return undefined;
+        }
+
+        const existingScript = document.querySelector('script[data-midtrans-snap="true"]');
+        const onLoad = () => {
+            setSnapReady(true);
+            setSnapScriptError(false);
+        };
+        const onError = () => {
+            setSnapReady(false);
+            setSnapScriptError(true);
+        };
+
+        if (existingScript) {
+            existingScript.addEventListener('load', onLoad);
+            existingScript.addEventListener('error', onError);
+            return () => {
+                existingScript.removeEventListener('load', onLoad);
+                existingScript.removeEventListener('error', onError);
+            };
+        }
+
+        const script = document.createElement('script');
+        script.src = midtrans.snapScriptUrl;
+        script.async = true;
+        script.setAttribute('data-client-key', midtrans.clientKey);
+        script.setAttribute('data-midtrans-snap', 'true');
+        script.addEventListener('load', onLoad);
+        script.addEventListener('error', onError);
+        document.body.appendChild(script);
+
+        return () => {
+            script.removeEventListener('load', onLoad);
+            script.removeEventListener('error', onError);
+        };
+    }, [isMidtransActive, isPending, midtrans.snapScriptUrl, midtrans.clientKey]);
+
     const handleCopy = (value, key) => {
         if (navigator?.clipboard) {
             navigator.clipboard.writeText(String(value));
             setCopiedKey(key);
             setTimeout(() => setCopiedKey(null), 2200);
         }
+    };
+
+    const handleSyncPayment = useCallback(() => {
+        if (!isPending || isSyncing) return;
+        setIsSyncing(true);
+        router.post(
+            `/orders/${order.orderReference}/sync-payment`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setIsSyncing(false),
+            }
+        );
+    }, [isPending, isSyncing, order.orderReference]);
+
+    const handleOpenMidtransSnap = () => {
+        if (!isPending || !midtrans.snapToken || isOpeningSnap || isSyncing) return;
+
+        if (typeof window === 'undefined' || !window.snap) {
+            setSnapFeedback({
+                tone: 'error',
+                text: 'Jendela pembayaran Midtrans belum siap. Silakan muat ulang atau buka tautan pembayaran di tab baru.',
+            });
+            return;
+        }
+
+        setSnapFeedback(null);
+        setIsOpeningSnap(true);
+
+        try {
+            window.snap.pay(midtrans.snapToken, {
+                onSuccess: () => {
+                    setIsOpeningSnap(false);
+                    setSnapFeedback({
+                        tone: 'info',
+                        text: 'Pembayaran diterima! Sedang memverifikasi status dan menerbitkan e-tiket kamu...',
+                    });
+                    handleSyncPayment();
+                },
+                onPending: () => {
+                    setIsOpeningSnap(false);
+                    setSnapFeedback({
+                        tone: 'info',
+                        text: 'Instruksi pembayaran telah dibuat di Midtrans. Setelah menyelesaikan transfer, klik Cek Status Pembayaran.',
+                    });
+                    handleSyncPayment();
+                },
+                onError: () => {
+                    setIsOpeningSnap(false);
+                    setSnapFeedback({
+                        tone: 'error',
+                        text: 'Terjadi kendala saat memproses pembayaran di Midtrans. Silakan coba lagi atau pilih metode lain.',
+                    });
+                },
+                onClose: () => {
+                    setIsOpeningSnap(false);
+                    setSnapFeedback({
+                        tone: 'info',
+                        text: 'Jendela pembayaran ditutup. Kamu dapat membukanya kembali sebelum batas waktu 15 menit berakhir.',
+                    });
+                },
+            });
+        } catch {
+            setIsOpeningSnap(false);
+            setSnapFeedback({
+                tone: 'error',
+                text: 'Gagal membuka popup Midtrans. Gunakan tombol Buka Halaman Midtrans di Tab Baru.',
+            });
+        }
+    };
+
+    const handleRetrySnapSession = () => {
+        router.reload({
+            only: ['midtrans', 'payment', 'order'],
+        });
     };
 
     const handleConfirmDemoPayment = () => {
@@ -106,27 +238,37 @@ export default function OrderPay({
         );
     };
 
-    const methodMeta = {
-        QRIS: {
-            label: 'QRIS Instan',
-            icon: QrCode,
-            subtitle: 'Pindai QRIS menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking.',
-        },
-        BANK_TRANSFER: {
-            label: 'Transfer Virtual Account',
-            icon: Building2,
-            subtitle: 'Transfer tepat sesuai nominal ke Nomor Virtual Account di bawah ini.',
-        },
-        CARD: {
-            label: 'Kartu Debit / Kredit (3D Secure)',
-            icon: CreditCard,
-            subtitle: 'Simulasi otorisasi 3D Secure tanpa menyimpan informasi nomor kartu.',
-        },
-    }[payment.method] || {
-        label: payment.method || 'Pembayaran',
-        icon: CreditCard,
-        subtitle: 'Selesaikan pembayaran sebelum batas waktu berakhir.',
-    };
+    const methodMeta = isMidtransActive
+        ? {
+              label: 'Pembayaran Aman via Midtrans',
+              icon: Lock,
+              subtitle:
+                  'Pilih QRIS, GoPay, ShopeePay, Virtual Account bank, atau Kartu Debit/Kredit pada jendela Midtrans.',
+          }
+        : {
+              QRIS: {
+                  label: 'QRIS Instan',
+                  icon: QrCode,
+                  subtitle:
+                      'Pindai QRIS menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking.',
+              },
+              BANK_TRANSFER: {
+                  label: 'Transfer Virtual Account',
+                  icon: Building2,
+                  subtitle:
+                      'Transfer tepat sesuai nominal ke Nomor Virtual Account di bawah ini.',
+              },
+              CARD: {
+                  label: 'Kartu Debit / Kredit (3D Secure)',
+                  icon: CreditCard,
+                  subtitle:
+                      'Simulasi otorisasi 3D Secure tanpa menyimpan informasi nomor kartu.',
+              },
+          }[payment.method] || {
+              label: payment.method || 'Pembayaran',
+              icon: CreditCard,
+              subtitle: 'Selesaikan pembayaran sebelum batas waktu berakhir.',
+          };
 
     const MethodIcon = methodMeta.icon;
 
@@ -150,7 +292,14 @@ export default function OrderPay({
                             <ArrowLeft className="size-4" aria-hidden="true" />
                             <span>Kembali ke Riwayat Pesanan</span>
                         </Link>
-                        <NeutralTag className="font-mono">{order.orderReference}</NeutralTag>
+                        <div className="flex items-center gap-2">
+                            {isMidtransActive && !midtrans.isProduction && (
+                                <NeutralTag className="border-amber-200 bg-amber-50 text-amber-800">
+                                    Midtrans Sandbox
+                                </NeutralTag>
+                            )}
+                            <NeutralTag className="font-mono">{order.orderReference}</NeutralTag>
+                        </div>
                     </div>
 
                     {flash?.success && <FlashBanner tone="success" message={flash.success} />}
@@ -169,7 +318,10 @@ export default function OrderPay({
                                     </p>
                                     <p className="mt-0.5 text-xs text-amber-900/80">
                                         Kuota tiket Anda sedang ditahan hingga{' '}
-                                        <span className="font-semibold">{order.expiresAtFormatted}</span>.
+                                        <span className="font-semibold">
+                                            {order.expiresAtFormatted}
+                                        </span>
+                                        .
                                     </p>
                                 </div>
                             </div>
@@ -198,7 +350,7 @@ export default function OrderPay({
                                     </h1>
                                     <p className="text-xs text-rose-900/80 leading-relaxed">
                                         {isCancelled
-                                            ? 'Pesanan ini telah Anda batalkan dan seluruh kuota tiket telah dikembalikan.'
+                                            ? 'Pesanan ini telah dibatalkan dan seluruh kuota tiket telah dikembalikan.'
                                             : 'Waktu pembayaran 15 menit telah berakhir. Kuota tiket otomatis dikembalikan agar dapat dipesan kembali.'}
                                     </p>
                                     <div className="pt-2 flex flex-wrap gap-2">
@@ -221,7 +373,7 @@ export default function OrderPay({
                     )}
 
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                        {/* Kiri: Instruksi Pembayaran Sesuai Metode */}
+                        {/* Kiri: Instruksi Pembayaran */}
                         <div className="lg:col-span-7 space-y-5">
                             <Card className="p-6 space-y-5">
                                 <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
@@ -259,140 +411,404 @@ export default function OrderPay({
                                     >
                                         {copiedKey === 'amount' ? (
                                             <>
-                                                <Check className="size-3.5 text-emerald-600" aria-hidden="true" />
+                                                <Check
+                                                    className="size-3.5 text-emerald-600"
+                                                    aria-hidden="true"
+                                                />
                                                 <span>Disalin</span>
                                             </>
                                         ) : (
                                             <>
-                                                <Copy className="size-3.5 text-slate-500" aria-hidden="true" />
+                                                <Copy
+                                                    className="size-3.5 text-slate-500"
+                                                    aria-hidden="true"
+                                                />
                                                 <span>Salin Nominal</span>
                                             </>
                                         )}
                                     </Button>
                                 </div>
 
-                                {/* Detail Per Metode */}
-                                {payment.method === 'QRIS' && (
-                                    <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col items-center text-center space-y-3">
-                                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                                            <span>QRIS</span>
-                                            <span className="text-slate-300">•</span>
-                                            <span>{payment.merchantName}</span>
-                                        </div>
-                                        <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs">
-                                            <QrCodeSvg value={payment.qrisPayload} className="size-48" />
-                                        </div>
-                                        <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-                                            Buka aplikasi GoPay, OVO, DANA, ShopeePay, BCA Mobile, Livin&apos; by Mandiri, atau BRImo lalu pindai kode QR di atas.
-                                        </p>
-                                    </div>
-                                )}
-
-                                {payment.method === 'BANK_TRANSFER' && (
-                                    <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                                            <div>
-                                                <p className="text-xs text-slate-500">
-                                                    Nomor Virtual Account (Otomatis)
-                                                </p>
-                                                <p className="font-mono text-lg sm:text-xl font-bold tracking-wider text-slate-900 mt-1 select-all">
-                                                    {payment.vaNumber}
+                                {/* Panel Midtrans Snap */}
+                                {isMidtransActive ? (
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1">
+                                                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                                                    <QrCode
+                                                        className="size-4 text-brand-blue shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>QRIS &amp; E-Wallet</span>
+                                                </div>
+                                                <p className="text-[11px] text-slate-500 leading-relaxed">
+                                                    QRIS, GoPay, ShopeePay, dan dompet digital
                                                 </p>
                                             </div>
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => handleCopy(payment.vaNumber, 'va')}
+                                            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1">
+                                                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                                                    <Building2
+                                                        className="size-4 text-brand-blue shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Virtual Account</span>
+                                                </div>
+                                                <p className="text-[11px] text-slate-500 leading-relaxed">
+                                                    BCA, Mandiri, BRI, BNI, dan Permata VA
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1">
+                                                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                                                    <CreditCard
+                                                        className="size-4 text-brand-blue shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Kartu Online</span>
+                                                </div>
+                                                <p className="text-[11px] text-slate-500 leading-relaxed">
+                                                    Visa, Mastercard, dan JCB 3D Secure
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        {payment.gatewayPaymentTypeLabel && (
+                                            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                                                <span className="text-slate-500">
+                                                    Kanal Terpilih di Midtrans
+                                                </span>
+                                                <span className="font-semibold text-slate-900">
+                                                    {payment.gatewayPaymentTypeLabel}
+                                                </span>
+                                            </div>
+                                        )}
+
+                                        {midtrans.error && (
+                                            <div
+                                                role="alert"
+                                                className="rounded-xl border border-rose-200 bg-rose-50 p-4 space-y-2.5 text-xs text-rose-900"
                                             >
-                                                {copiedKey === 'va' ? (
-                                                    <>
-                                                        <Check className="size-3.5 text-emerald-600" aria-hidden="true" />
-                                                        <span>Tersalin</span>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Copy className="size-3.5 text-slate-500" aria-hidden="true" />
-                                                        <span>Salin Nomor VA</span>
-                                                    </>
-                                                )}
-                                            </Button>
-                                        </div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {(payment.vaBanks || []).map((bank) => (
-                                                <NeutralTag key={bank}>{bank}</NeutralTag>
-                                            ))}
-                                        </div>
-                                        <ol className="text-xs text-slate-600 space-y-1.5 list-decimal pl-4 leading-relaxed">
-                                            <li>Buka aplikasi Mobile Banking atau ATM pilihan Anda.</li>
-                                            <li>Pilih menu Transfer &rarr; Virtual Account Billing.</li>
-                                            <li>Masukkan nomor Virtual Account <span className="font-mono font-semibold">{payment.vaNumber}</span> dan pastikan nominal sesuai ({order.formattedTotalAmount}).</li>
-                                            <li>Konfirmasi pembayaran, lalu tekan tombol simulasi di bawah untuk demo verifikasi instan.</li>
-                                        </ol>
+                                                <p className="font-semibold">
+                                                    Sesi pembayaran Midtrans belum terbentuk
+                                                </p>
+                                                <p className="leading-relaxed text-rose-800">
+                                                    {midtrans.error}
+                                                </p>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={handleRetrySnapSession}
+                                                >
+                                                    <RefreshCw
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>Muat Ulang Sesi Midtrans</span>
+                                                </Button>
+                                            </div>
+                                        )}
+
+                                        {snapFeedback && (
+                                            <div
+                                                role={
+                                                    snapFeedback.tone === 'error'
+                                                        ? 'alert'
+                                                        : 'status'
+                                                }
+                                                aria-live="polite"
+                                                className={`rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${
+                                                    snapFeedback.tone === 'error'
+                                                        ? 'border-rose-200 bg-rose-50 text-rose-900'
+                                                        : 'border-blue-200 bg-blue-50/70 text-blue-900'
+                                                }`}
+                                            >
+                                                {snapFeedback.text}
+                                            </div>
+                                        )}
+
+                                        {snapScriptError && (
+                                            <p
+                                                role="alert"
+                                                className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 leading-relaxed"
+                                            >
+                                                Skrip popup Midtrans gagal dimuat oleh browser. Kamu
+                                                tetap bisa membayar lewat tombol Buka Halaman
+                                                Midtrans di Tab Baru di bawah.
+                                            </p>
+                                        )}
+
+                                        {isPending && (
+                                            <div className="pt-2 space-y-3 border-t border-slate-100">
+                                                <Button
+                                                    type="button"
+                                                    variant="primary"
+                                                    size="lg"
+                                                    loading={isOpeningSnap}
+                                                    disabled={
+                                                        !midtrans.snapToken ||
+                                                        !snapReady ||
+                                                        isSyncing ||
+                                                        isCancelling
+                                                    }
+                                                    onClick={handleOpenMidtransSnap}
+                                                    className="w-full"
+                                                >
+                                                    <Lock className="size-4" aria-hidden="true" />
+                                                    <span>
+                                                        {!midtrans.snapToken
+                                                            ? 'Menyiapkan Sesi Midtrans...'
+                                                            : !snapReady
+                                                              ? 'Memuat Jendela Midtrans...'
+                                                              : 'Bayar Sekarang via Midtrans'}
+                                                    </span>
+                                                </Button>
+
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="md"
+                                                        loading={isSyncing}
+                                                        disabled={isOpeningSnap || isCancelling}
+                                                        onClick={handleSyncPayment}
+                                                        className="w-full"
+                                                    >
+                                                        <RefreshCw
+                                                            className="size-4"
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span>
+                                                            {isSyncing
+                                                                ? 'Mengecek Status...'
+                                                                : 'Cek Status Pembayaran'}
+                                                        </span>
+                                                    </Button>
+
+                                                    {midtrans.redirectUrl ? (
+                                                        <a
+                                                            href={midtrans.redirectUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className={buttonClass(
+                                                                'outline',
+                                                                'md',
+                                                                'w-full'
+                                                            )}
+                                                        >
+                                                            <span>Buka Midtrans di Tab Baru</span>
+                                                            <ExternalLink
+                                                                className="size-3.5"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </a>
+                                                    ) : (
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="md"
+                                                            onClick={handleRetrySnapSession}
+                                                            className="w-full"
+                                                        >
+                                                            <RefreshCw
+                                                                className="size-4"
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span>Muat Ulang Sesi</span>
+                                                        </Button>
+                                                    )}
+                                                </div>
+
+                                                <Button
+                                                    type="button"
+                                                    variant="danger-outline"
+                                                    size="md"
+                                                    loading={isCancelling}
+                                                    disabled={
+                                                        !isPending || isSyncing || isOpeningSnap
+                                                    }
+                                                    onClick={handleCancelOrder}
+                                                    className="w-full"
+                                                >
+                                                    <span>
+                                                        Batalkan Pesanan &amp; Kembalikan Kuota
+                                                    </span>
+                                                </Button>
+                                            </div>
+                                        )}
                                     </div>
-                                )}
+                                ) : (
+                                    <>
+                                        {/* Fallback Mode Simulasi Demo (ketika Midtrans tidak dikonfigurasi) */}
+                                        {payment.method === 'QRIS' && (
+                                            <div className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col items-center text-center space-y-3">
+                                                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                                                    <span>QRIS</span>
+                                                    <span className="text-slate-300">•</span>
+                                                    <span>{payment.merchantName}</span>
+                                                </div>
+                                                <div className="p-3 rounded-xl border border-slate-200 bg-white shadow-xs">
+                                                    <QrCodeSvg
+                                                        value={payment.qrisPayload}
+                                                        className="size-48"
+                                                    />
+                                                </div>
+                                                <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
+                                                    Buka aplikasi GoPay, OVO, DANA, ShopeePay, BCA
+                                                    Mobile, Livin&apos; by Mandiri, atau BRImo lalu
+                                                    pindai kode QR di atas.
+                                                </p>
+                                            </div>
+                                        )}
 
-                                {payment.method === 'CARD' && (
-                                    <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-                                        <div className="flex items-center justify-between text-xs">
-                                            <span className="text-slate-500">Gateway Otorisasi</span>
-                                            <span className="font-semibold text-slate-900">
-                                                Hajirin 3D Secure Sandbox
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between text-xs">
-                                            <span className="text-slate-500">Referensi Otorisasi</span>
-                                            <span className="font-mono font-semibold text-slate-900">
-                                                {payment.cardAuthRef}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between text-xs">
-                                            <span className="text-slate-500">Jaringan Didukung</span>
-                                            <span className="font-medium text-slate-900">
-                                                Visa • Mastercard • JCB
-                                            </span>
-                                        </div>
-                                        <p className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 leading-relaxed">
-                                            Mode simulasi demo tidak meminta maupun menyimpan nomor kartu atau CVV asli. Klik tombol di bawah untuk mensimulasikan verifikasi 3D Secure berhasil.
-                                        </p>
-                                    </div>
-                                )}
+                                        {payment.method === 'BANK_TRANSFER' && (
+                                            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+                                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                                                    <div>
+                                                        <p className="text-xs text-slate-500">
+                                                            Nomor Virtual Account (Otomatis)
+                                                        </p>
+                                                        <p className="font-mono text-lg sm:text-xl font-bold tracking-wider text-slate-900 mt-1 select-all">
+                                                            {payment.vaNumber}
+                                                        </p>
+                                                    </div>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            handleCopy(payment.vaNumber, 'va')
+                                                        }
+                                                    >
+                                                        {copiedKey === 'va' ? (
+                                                            <>
+                                                                <Check
+                                                                    className="size-3.5 text-emerald-600"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span>Tersalin</span>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <Copy
+                                                                    className="size-3.5 text-slate-500"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span>Salin Nomor VA</span>
+                                                            </>
+                                                        )}
+                                                    </Button>
+                                                </div>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {(payment.vaBanks || []).map((bank) => (
+                                                        <NeutralTag key={bank}>{bank}</NeutralTag>
+                                                    ))}
+                                                </div>
+                                                <ol className="text-xs text-slate-600 space-y-1.5 list-decimal pl-4 leading-relaxed">
+                                                    <li>
+                                                        Buka aplikasi Mobile Banking atau ATM
+                                                        pilihan Anda.
+                                                    </li>
+                                                    <li>
+                                                        Pilih menu Transfer &rarr; Virtual Account
+                                                        Billing.
+                                                    </li>
+                                                    <li>
+                                                        Masukkan nomor Virtual Account{' '}
+                                                        <span className="font-mono font-semibold">
+                                                            {payment.vaNumber}
+                                                        </span>{' '}
+                                                        dan pastikan nominal sesuai (
+                                                        {order.formattedTotalAmount}).
+                                                    </li>
+                                                    <li>
+                                                        Konfirmasi pembayaran, lalu tekan tombol
+                                                        simulasi di bawah untuk demo verifikasi
+                                                        instan.
+                                                    </li>
+                                                </ol>
+                                            </div>
+                                        )}
 
-                                {/* Tombol Aksi Demo Pembayaran */}
-                                {isPending && (
-                                    <div className="pt-2 space-y-3 border-t border-slate-100">
-                                        <div className="rounded-lg bg-blue-50/70 border border-blue-200/80 px-3.5 py-2.5 text-xs text-blue-900 leading-relaxed">
-                                            <strong>Mode Simulasi Demo:</strong> Klik tombol di bawah untuk memicu konfirmasi pembayaran sukses, mengubah status pesanan menjadi <strong>PAID</strong>, menerbitkan e-tiket &amp; QR code, serta mengirim email konfirmasi.
-                                        </div>
+                                        {payment.method === 'CARD' && (
+                                            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                                                <div className="flex items-center justify-between text-xs">
+                                                    <span className="text-slate-500">
+                                                        Gateway Otorisasi
+                                                    </span>
+                                                    <span className="font-semibold text-slate-900">
+                                                        Hajirin 3D Secure Sandbox
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between text-xs">
+                                                    <span className="text-slate-500">
+                                                        Referensi Otorisasi
+                                                    </span>
+                                                    <span className="font-mono font-semibold text-slate-900">
+                                                        {payment.cardAuthRef}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between text-xs">
+                                                    <span className="text-slate-500">
+                                                        Jaringan Didukung
+                                                    </span>
+                                                    <span className="font-medium text-slate-900">
+                                                        Visa • Mastercard • JCB
+                                                    </span>
+                                                </div>
+                                                <p className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 leading-relaxed">
+                                                    Mode simulasi demo tidak meminta maupun
+                                                    menyimpan nomor kartu atau CVV asli. Klik tombol
+                                                    di bawah untuk mensimulasikan verifikasi 3D
+                                                    Secure berhasil.
+                                                </p>
+                                            </div>
+                                        )}
 
-                                        <Button
-                                            type="button"
-                                            variant="primary"
-                                            size="lg"
-                                            loading={isConfirming}
-                                            disabled={!isPending || isCancelling}
-                                            onClick={handleConfirmDemoPayment}
-                                            className="w-full"
-                                        >
-                                            <CheckCircle2 className="size-4" aria-hidden="true" />
-                                            <span>
-                                                {isConfirming
-                                                    ? 'Memverifikasi Pembayaran...'
-                                                    : 'Selesaikan Pembayaran (Simulasi Demo)'}
-                                            </span>
-                                        </Button>
+                                        {isPending && (
+                                            <div className="pt-2 space-y-3 border-t border-slate-100">
+                                                <div className="rounded-lg bg-blue-50/70 border border-blue-200/80 px-3.5 py-2.5 text-xs text-blue-900 leading-relaxed">
+                                                    <strong>Mode Simulasi Demo:</strong> Klik tombol
+                                                    di bawah untuk memicu konfirmasi pembayaran
+                                                    sukses, mengubah status pesanan menjadi{' '}
+                                                    <strong>PAID</strong>, menerbitkan e-tiket &amp;
+                                                    QR code, serta mengirim email konfirmasi.
+                                                </div>
 
-                                        <Button
-                                            type="button"
-                                            variant="danger-outline"
-                                            size="md"
-                                            loading={isCancelling}
-                                            disabled={!isPending || isConfirming}
-                                            onClick={handleCancelOrder}
-                                            className="w-full"
-                                        >
-                                            <span>Batalkan Pesanan &amp; Kembalikan Kuota</span>
-                                        </Button>
-                                    </div>
+                                                <Button
+                                                    type="button"
+                                                    variant="primary"
+                                                    size="lg"
+                                                    loading={isConfirming}
+                                                    disabled={!isPending || isCancelling}
+                                                    onClick={handleConfirmDemoPayment}
+                                                    className="w-full"
+                                                >
+                                                    <CheckCircle2
+                                                        className="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>
+                                                        {isConfirming
+                                                            ? 'Memverifikasi Pembayaran...'
+                                                            : 'Selesaikan Pembayaran (Simulasi Demo)'}
+                                                    </span>
+                                                </Button>
+
+                                                <Button
+                                                    type="button"
+                                                    variant="danger-outline"
+                                                    size="md"
+                                                    loading={isCancelling}
+                                                    disabled={!isPending || isConfirming}
+                                                    onClick={handleCancelOrder}
+                                                    className="w-full"
+                                                >
+                                                    <span>
+                                                        Batalkan Pesanan &amp; Kembalikan Kuota
+                                                    </span>
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </>
                                 )}
                             </Card>
                         </div>
@@ -415,11 +831,17 @@ export default function OrderPay({
                                             {event.title}
                                         </p>
                                         <p className="text-xs text-slate-500 flex items-center gap-1 tabular-nums">
-                                            <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+                                            <CalendarDays
+                                                className="size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
                                             <span className="truncate">{event.dateFormatted}</span>
                                         </p>
                                         <p className="text-xs text-slate-500 flex items-center gap-1">
-                                            <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+                                            <MapPin
+                                                className="size-3.5 shrink-0"
+                                                aria-hidden="true"
+                                            />
                                             <span className="truncate">{event.location}</span>
                                         </p>
                                     </div>
@@ -427,7 +849,10 @@ export default function OrderPay({
 
                                 <div className="border-y border-slate-100 py-3 space-y-2 text-xs">
                                     {items.map((item) => (
-                                        <div key={item.id} className="flex items-center justify-between gap-2">
+                                        <div
+                                            key={item.id}
+                                            className="flex items-center justify-between gap-2"
+                                        >
                                             <span className="text-slate-600">
                                                 {item.ticketName} ({item.quantity}x)
                                             </span>
@@ -441,21 +866,32 @@ export default function OrderPay({
                                 <dl className="space-y-1.5 text-xs">
                                     <div className="flex justify-between gap-2">
                                         <dt className="text-slate-500">Referensi Bayar</dt>
-                                        <dd className="font-mono text-slate-800">{payment.paymentReference}</dd>
+                                        <dd className="font-mono text-slate-800">
+                                            {payment.paymentReference}
+                                        </dd>
                                     </div>
                                     <div className="flex justify-between gap-2">
                                         <dt className="text-slate-500">Pemesan</dt>
-                                        <dd className="font-medium text-slate-900">{order.attendeeName}</dd>
+                                        <dd className="font-medium text-slate-900">
+                                            {order.attendeeName}
+                                        </dd>
                                     </div>
                                     <div className="flex justify-between gap-2">
                                         <dt className="text-slate-500">Email Tiket</dt>
-                                        <dd className="text-slate-700 truncate">{order.attendeeEmail}</dd>
+                                        <dd className="text-slate-700 truncate">
+                                            {order.attendeeEmail}
+                                        </dd>
                                     </div>
                                 </dl>
 
                                 <div className="pt-3 border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs text-slate-500">
-                                    <ShieldCheck className="size-3.5 text-slate-400" aria-hidden="true" />
-                                    <span>Transaksi dilindungi idempotency key &amp; kuota terkunci</span>
+                                    <ShieldCheck
+                                        className="size-3.5 text-slate-400"
+                                        aria-hidden="true"
+                                    />
+                                    <span>
+                                        Transaksi dilindungi idempotency key &amp; kuota terkunci
+                                    </span>
                                 </div>
                             </Card>
                         </div>

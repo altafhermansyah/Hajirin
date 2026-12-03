@@ -4,6 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class RegisterRequest extends FormRequest
 {
@@ -46,7 +47,7 @@ class RegisterRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'string', 'regex:/^[0-9]{9,15}$/'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
             'terms' => ['accepted'],
         ];
     }
@@ -69,6 +70,10 @@ class RegisterRequest extends FormRequest
             'terms.accepted' => 'Anda wajib menyetujui Ketentuan Layanan, Kebijakan Privasi, dan pernyataan usia minimal 18 tahun atau izin wali.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.mixed' => 'Kata sandi harus mengandung minimal satu huruf besar dan satu huruf kecil.',
+            'password.numbers' => 'Kata sandi harus mengandung minimal satu angka.',
+            'password.symbols' => 'Kata sandi harus mengandung minimal satu simbol atau karakter non-huruf.',
+            'password.uncompromised' => 'Kata sandi ini pernah muncul dalam kebocoran data. Gunakan kata sandi lain yang lebih aman.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ];
     }

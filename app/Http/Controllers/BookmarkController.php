@@ -33,7 +33,7 @@ class BookmarkController extends Controller
         if ($bookmark) {
             $bookmark->delete();
             $bookmarked = false;
-            $message = 'Event berhasil dihapus dari daftar simpanan.';
+            $message = "\"{$eventModel->title}\" berhasil dihapus dari daftar event disimpan.";
         } else {
             if (! in_array($eventModel->status, ['PUBLISHED', 'ONGOING'], true)) {
                 abort(404);
@@ -44,7 +44,7 @@ class BookmarkController extends Controller
                 'event_id' => $eventModel->id,
             ]);
             $bookmarked = true;
-            $message = 'Penanda telah berhasil dan tersimpan di halaman bookmark!';
+            $message = "\"{$eventModel->title}\" berhasil disimpan ke daftar event.";
         }
 
         if ($request->wantsJson()) {

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class StoreAdminUserRequest extends FormRequest
 {
@@ -28,7 +29,7 @@ class StoreAdminUserRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:25'],
             'role' => ['required', 'string', 'exists:roles,code'],
             'status' => ['nullable', 'string', 'in:ACTIVE,SUSPENDED'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', Password::defaults()],
         ];
     }
 
@@ -49,6 +50,9 @@ class StoreAdminUserRequest extends FormRequest
             'role.exists' => 'Role yang dipilih tidak valid.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
+            'password.mixed' => 'Kata sandi harus mengandung minimal satu huruf besar dan satu huruf kecil.',
+            'password.numbers' => 'Kata sandi harus mengandung minimal satu angka.',
+            'password.symbols' => 'Kata sandi harus mengandung minimal satu simbol atau karakter non-huruf.',
         ];
     }
 }

@@ -46,13 +46,28 @@ export default function OrderDetail({
         ? REFUND_STATUS_META[refund.status] || REFUND_STATUS_META.PENDING
         : null;
 
+    const isRefunded = refund?.status === 'APPROVED' || refund?.status === 'COMPLETED';
+
     const orderStatusMeta = isPaid
         ? { tone: 'success', label: 'Pembayaran Berhasil (Lunas)' }
         : isCancelled
-          ? { tone: 'danger', label: 'Pesanan Dibatalkan / Refund' }
+          ? {
+                tone: 'danger',
+                label: isRefunded ? 'Pesanan Dibatalkan (Refund)' : 'Pesanan Dibatalkan',
+            }
           : isExpired
             ? { tone: 'danger', label: 'Pembayaran Kedaluwarsa' }
             : { tone: 'warning', label: 'Menunggu Pembayaran' };
+
+    const transactionNote = isPaid
+        ? 'Transaksi ini sah dan dilindungi oleh sistem keamanan Hajirin. Pembayaran telah terverifikasi.'
+        : isExpired
+          ? 'Batas waktu pembayaran untuk pesanan ini telah berakhir dan kuota tiket telah dikembalikan.'
+          : isCancelled
+            ? isRefunded
+                ? 'Pesanan ini telah dibatalkan melalui pengembalian dana (refund) dan tiket terkait tidak lagi berlaku.'
+                : 'Pesanan ini telah dibatalkan sehingga tidak lagi berlaku untuk penerbitan e-tiket.'
+            : 'Pesanan ini masih menunggu pembayaran. E-tiket akan diterbitkan secara otomatis setelah pembayaran terverifikasi.';
 
     const handlePrint = () => {
         if (typeof window !== 'undefined') {
@@ -300,7 +315,7 @@ export default function OrderDetail({
                                     </div>
                                     <div className="flex items-center justify-between gap-2 py-1 border-b border-slate-200/60">
                                         <dt className="text-slate-500">Metode Bayar</dt>
-                                        <dd className="font-mono font-medium text-slate-900 uppercase">
+                                        <dd className="font-medium text-slate-900">
                                             {order.paymentMethod}
                                         </dd>
                                     </div>
@@ -366,9 +381,7 @@ export default function OrderDetail({
                         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pt-4 border-t border-slate-200">
                             <div className="space-y-1 text-xs text-slate-500 max-w-sm">
                                 <p className="font-medium text-slate-700">Catatan Transaksi</p>
-                                <p className="leading-relaxed">
-                                    Transaksi ini sah dan dilindungi oleh sistem keamanan Hajirin. Pembayaran telah terverifikasi.
-                                </p>
+                                <p className="leading-relaxed">{transactionNote}</p>
                                 {refundBlockedReason && (
                                     <p className="text-slate-400 pt-1 print:hidden">
                                         Info Refund: {refundBlockedReason}

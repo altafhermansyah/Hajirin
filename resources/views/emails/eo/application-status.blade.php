@@ -1,6 +1,7 @@
 @extends('emails.layouts.hajirin', [
     'subject' => $approved ? 'Pengajuan EO Disetujui' : 'Pembaruan Pengajuan EO',
     'categoryLabel' => 'Verifikasi EO',
+    'accentColor' => $approved ? '#059669' : '#DC2626',
     'preheader' => $approved
         ? "Pengajuan organisasi {$organizationName} telah disetujui."
         : "Pengajuan organisasi {$organizationName} memerlukan perbaikan data.",
