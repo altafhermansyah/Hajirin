@@ -281,6 +281,7 @@ export default function AdminLayout({ title, children }) {
                                 <button
                                     type="button"
                                     onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
+                                    aria-label={`Menu akun ${user.name}`}
                                     aria-expanded={isProfileDropdownOpen}
                                     aria-haspopup="menu"
                                     className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue cursor-pointer"

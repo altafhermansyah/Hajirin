@@ -24,6 +24,7 @@ class HomeController extends Controller
                     ->where('eo_applications.status', '=', 'APPROVED');
             })
             ->whereIn('events.status', ['PUBLISHED', 'ONGOING'])
+            ->where('events.ends_at', '>', now())
             ->select(
                 'events.id',
                 'events.title',

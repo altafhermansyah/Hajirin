@@ -40,6 +40,7 @@ class Event extends Model
         'reviewed_at',
         'cancelled_at',
         'cancellation_reason',
+        'reminder_h1_sent_at',
     ];
 
     protected function casts(): array
@@ -49,6 +50,7 @@ class Event extends Model
             'ends_at' => 'datetime',
             'reviewed_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'reminder_h1_sent_at' => 'datetime',
         ];
     }
 

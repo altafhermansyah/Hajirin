@@ -413,16 +413,6 @@ export default function Home({
             className="bg-slate-50/40 text-slate-900 antialiased"
             onSearch={(q) => {
                 setSearchQuery(q);
-                if (q.trim().length > 0) {
-                    setTimeout(() => {
-                        const resultsEl =
-                            document.getElementById('hasil-pencarian') ||
-                            document.getElementById('search-section');
-                        if (resultsEl) {
-                            resultsEl.scrollIntoView({ behavior: 'smooth' });
-                        }
-                    }, 50);
-                }
             }}
         >
             <Head title="Hajirin - Platform Event & E-Ticketing Indonesia">
@@ -1049,20 +1039,19 @@ function FeaturedCard({
     const imageSrc = resolveImageSrc(image);
 
     return (
-        <Link
-            href={`/event/${slug}`}
-            className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-slate-300"
-        >
+        <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-slate-300">
             <div className="relative h-44 overflow-hidden bg-slate-100">
-                <img
-                    src={imageSrc}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="size-full object-cover transition duration-500 group-hover:scale-105"
-                />
+                <Link href={`/event/${slug}`} tabIndex={-1} aria-hidden="true" className="block size-full">
+                    <img
+                        src={imageSrc}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="size-full object-cover transition duration-500 group-hover:scale-105"
+                    />
+                </Link>
                 {category && (
-                    <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-0.5 text-xs font-medium text-slate-800 backdrop-blur-xs">
+                    <span className="pointer-events-none absolute left-3 top-3 rounded-md bg-white/95 px-2 py-0.5 text-xs font-medium text-slate-800 backdrop-blur-xs">
                         {category}
                     </span>
                 )}
@@ -1070,7 +1059,8 @@ function FeaturedCard({
                     type="button"
                     onClick={onToggleBookmark}
                     aria-label={isBookmarked ? `Hapus ${title} dari simpanan` : `Simpan ${title}`}
-                    className={`absolute right-3 top-3 flex size-8 items-center justify-center rounded-lg border transition cursor-pointer ${
+                    aria-pressed={isBookmarked}
+                    className={`relative z-10 absolute right-3 top-3 flex size-8 items-center justify-center rounded-lg border transition cursor-pointer ${
                         isBookmarked
                             ? 'border-brand-blue bg-brand-blue text-white'
                             : 'border-slate-200/80 bg-white/95 text-slate-500 hover:text-slate-900'
@@ -1079,7 +1069,7 @@ function FeaturedCard({
                     <Bookmark className="size-4" fill={isBookmarked ? 'currentColor' : 'none'} />
                 </button>
             </div>
-            <div className="flex flex-grow flex-col p-4">
+            <Link href={`/event/${slug}`} className="flex flex-grow flex-col p-4">
                 {date && (
                     <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-brand-blue tabular-nums">
                         <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
@@ -1106,7 +1096,7 @@ function FeaturedCard({
                         </p>
                     )}
                 </div>
-            </div>
+            </Link>
             <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/50 px-4 py-3">
                 <div>
                     <p className="text-xs text-slate-500">Mulai dari</p>
@@ -1114,15 +1104,15 @@ function FeaturedCard({
                         {price || 'Rp0'}
                     </p>
                 </div>
-                <button
-                    type="button"
+                <Link
+                    href={`/event/${slug}`}
                     onClick={onBuyTicket}
                     className={buttonClass('outline', 'sm')}
                 >
                     Beli Tiket
-                </button>
+                </Link>
             </div>
-        </Link>
+        </article>
     );
 }
 

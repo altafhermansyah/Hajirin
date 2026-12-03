@@ -117,11 +117,17 @@ export default function EventDetail({
                         </div>
                     </div>
                 </main>
+                <AuthModal
+                    isOpen={isAuthModalOpen}
+                    onClose={() => setIsAuthModalOpen(false)}
+                    initialView={authView}
+                />
             </UserLayout>
         );
     }
 
     const event = eventData;
+    const isEventExpired = Boolean(event.isExpired);
 
     const handleCopyLink = () => {
         if (navigator?.clipboard) {
@@ -142,7 +148,7 @@ export default function EventDetail({
     };
 
     const handleSetTicketQuantity = (ticket, qty) => {
-        if (ticket.status === 'Habis') return;
+        if (isEventExpired || ticket.status === 'Habis') return;
         const limitPerOrder = ticket.maxPerOrder || 10;
         const maxQuota = Math.min(ticket.quota || limitPerOrder, limitPerOrder);
         const validQty = Math.max(0, Math.min(qty, maxQuota));
@@ -467,38 +473,6 @@ export default function EventDetail({
                                 <div className="text-slate-600 text-sm leading-relaxed whitespace-pre-line">
                                     {event.description}
                                 </div>
-
-                                <div className="mt-6 pt-5 border-t border-slate-100">
-                                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-                                        Fasilitas yang Didapat
-                                    </h3>
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                        <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-3 border border-slate-200/70">
-                                            <Award className="size-4 text-slate-500 shrink-0" aria-hidden="true" />
-                                            <span className="text-xs font-medium text-slate-700">
-                                                E-Sertifikat
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-3 border border-slate-200/70">
-                                            <Coffee className="size-4 text-slate-500 shrink-0" aria-hidden="true" />
-                                            <span className="text-xs font-medium text-slate-700">
-                                                Snack / Coffee
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-3 border border-slate-200/70">
-                                            <FileText className="size-4 text-slate-500 shrink-0" aria-hidden="true" />
-                                            <span className="text-xs font-medium text-slate-700">
-                                                Materi Pembicara
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 p-3 border border-slate-200/70">
-                                            <Users className="size-4 text-slate-500 shrink-0" aria-hidden="true" />
-                                            <span className="text-xs font-medium text-slate-700">
-                                                Akses Networking
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
                             </Card>
 
                             {/* Location & Venue */}
@@ -581,9 +555,23 @@ export default function EventDetail({
                                 </div>
 
                                 <div className="space-y-3.5">
+                                    {isEventExpired && (
+                                        <div
+                                            role="status"
+                                            className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 leading-relaxed"
+                                        >
+                                            <p className="font-semibold text-amber-950">
+                                                Penjualan Tiket Ditutup (Event Sudah Berakhir)
+                                            </p>
+                                            <p className="mt-0.5 text-amber-900/80">
+                                                Tanggal pelaksanaan acara ini telah terlewat sehingga pemesanan tiket tidak lagi tersedia.
+                                            </p>
+                                        </div>
+                                    )}
                                     {event.tickets && event.tickets.length > 0 ? (
                                         event.tickets.map((ticket) => {
-                                            const isHabis = ticket.status === 'Habis';
+                                            const isHabis =
+                                                isEventExpired || ticket.status === 'Habis';
                                             const currentQty = selectedTickets[ticket.id] || 0;
                                             const isSelected = currentQty > 0;
                                             const limitPerOrder = ticket.maxPerOrder || 10;
@@ -614,10 +602,22 @@ export default function EventDetail({
                                                                 <h3 className="font-semibold text-base text-slate-900">
                                                                     {ticket.name}
                                                                 </h3>
-                                                                <StatusBadge
-                                                                    tone={isHabis ? 'danger' : 'success'}
-                                                                    label={isHabis ? 'Habis Terjual' : 'Tersedia'}
-                                                                />
+                                                                    <StatusBadge
+                                                                        tone={
+                                                                            isEventExpired
+                                                                                ? 'neutral'
+                                                                                : isHabis
+                                                                                  ? 'danger'
+                                                                                  : 'success'
+                                                                        }
+                                                                        label={
+                                                                            isEventExpired
+                                                                                ? 'Ditutup'
+                                                                                : isHabis
+                                                                                  ? 'Habis Terjual'
+                                                                                  : 'Tersedia'
+                                                                        }
+                                                                    />
                                                                 {ticket.quota > 0 &&
                                                                     ticket.quota <= 25 &&
                                                                     !isHabis && (
@@ -689,7 +689,11 @@ export default function EventDetail({
                                                                         }
                                                                     }}
                                                                 >
-                                                                    {isHabis ? 'Habis' : '+ Pilih Tiket'}
+                                                                    {isEventExpired
+                                                                        ? 'Ditutup'
+                                                                        : isHabis
+                                                                          ? 'Habis'
+                                                                          : '+ Pilih Tiket'}
                                                                 </Button>
                                                             )}
                                                         </div>
@@ -798,7 +802,16 @@ export default function EventDetail({
                                     </div>
                                 </div>
 
-                                {totalSelectedTicketsCount > 0 ? (
+                                {isEventExpired ? (
+                                    <Button
+                                        variant="outline"
+                                        size="lg"
+                                        disabled
+                                        className="w-full"
+                                    >
+                                        Event Sudah Berakhir
+                                    </Button>
+                                ) : totalSelectedTicketsCount > 0 ? (
                                     <Link
                                         href={checkoutUrl}
                                         onClick={handleProceedCheckout}
@@ -918,7 +931,11 @@ export default function EventDetail({
                         </p>
                     </div>
 
-                    {totalSelectedTicketsCount > 0 ? (
+                    {isEventExpired ? (
+                        <Button variant="outline" size="md" disabled>
+                            Event Berakhir
+                        </Button>
+                    ) : totalSelectedTicketsCount > 0 ? (
                         <Link
                             href={checkoutUrl}
                             onClick={handleProceedCheckout}

@@ -170,11 +170,6 @@ export default function AdminEventsIndex({
                         Kelola moderasi publikasi, status acara, dan pantau kuota tiket dari seluruh penyelenggara.
                     </p>
                 </div>
-
-                <Link href="/eo/events/create" className={buttonClass('primary', 'md')}>
-                    <PlusCircle className="size-4" aria-hidden="true" />
-                    <span>Buat Event Baru</span>
-                </Link>
             </div>
 
             {/* Filter & Table Container */}

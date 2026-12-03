@@ -23,17 +23,17 @@ class StoreCheckoutRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'event_id' => ['required', 'string', 'exists:events,id'],
+            'event_id' => ['required', 'uuid', 'exists:events,id'],
 
             // Mendukung pemilihan banyak jenis tiket yang berbeda (multi-ticket items)
-            'items' => ['nullable', 'array', 'min:1'],
-            'items.*.ticket_type_id' => ['required_with:items', 'string', 'distinct', 'exists:ticket_types,id'],
-            'items.*.ticket_price_id' => ['nullable', 'string', 'exists:ticket_prices,id'],
+            'items' => ['nullable', 'array', 'min:1', 'max:20'],
+            'items.*.ticket_type_id' => ['required_with:items', 'uuid', 'distinct', 'exists:ticket_types,id'],
+            'items.*.ticket_price_id' => ['nullable', 'uuid', 'exists:ticket_prices,id'],
             'items.*.quantity' => ['required_with:items', 'integer', 'min:1', 'max:100'],
 
             // Fallback untuk single ticket item jika items tidak dikirim
-            'ticket_type_id' => ['required_without:items', 'nullable', 'string', 'exists:ticket_types,id'],
-            'ticket_price_id' => ['nullable', 'string', 'exists:ticket_prices,id'],
+            'ticket_type_id' => ['required_without:items', 'nullable', 'uuid', 'exists:ticket_types,id'],
+            'ticket_price_id' => ['nullable', 'uuid', 'exists:ticket_prices,id'],
             'quantity' => ['required_without:items', 'nullable', 'integer', 'min:1', 'max:100'],
 
             'payment_method' => ['required', 'string', 'in:qris,transfer,card'],

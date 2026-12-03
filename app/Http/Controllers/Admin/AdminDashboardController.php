@@ -163,7 +163,7 @@ class AdminDashboardController extends Controller
             });
 
         $recentUsers = DB::table('users')
-            ->select('id', 'name', 'email', 'phone', 'role', 'created_at')
+            ->select('id', 'name', 'email', 'phone', 'role', 'status', 'created_at')
             ->latest('created_at')
             ->limit(20)
             ->get();

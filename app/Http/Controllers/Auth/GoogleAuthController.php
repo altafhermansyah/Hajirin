@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -143,14 +144,22 @@ class GoogleAuthController extends Controller
                 return redirect('/')->with('error', 'Akun Anda sedang ditangguhkan (suspended) oleh Administrator platform.');
             }
 
+            if (! empty($user->google_id) && ! hash_equals((string) $user->google_id, $googleSub)) {
+                return redirect('/')->with('error', 'Email ini sudah terhubung dengan akun Google lain. Silakan masuk menggunakan metode akun asli Anda.');
+            }
+
             $updates = [];
+            $wasUnverified = $user->email_verified_at === null;
 
             if (empty($user->google_id)) {
                 $updates['google_id'] = $googleSub;
             }
 
-            if ($user->email_verified_at === null) {
+            if ($wasUnverified) {
                 $updates['email_verified_at'] = now();
+                // Cegah account pre-hijacking: reset kata sandi & remember_token akun yang belum pernah terverifikasi
+                $updates['password'] = Hash::make(Str::random(40));
+                $updates['remember_token'] = Str::random(60);
             }
 
             if ($user->terms_accepted_at === null) {
@@ -159,6 +168,10 @@ class GoogleAuthController extends Controller
 
             if ($updates !== []) {
                 $user->forceFill($updates)->save();
+            }
+
+            if ($wasUnverified) {
+                DB::table('sessions')->where('user_id', $user->id)->delete();
             }
         } else {
             $isNewUser = true;

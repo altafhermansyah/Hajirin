@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import EmailVerificationModal from '../../Components/Auth/EmailVerificationModal';
 import { Card } from '../../Components/ui/Card';
+import { ReceiptPrinter } from '../../Components/ui/ReceiptPrinter';
 import { StatusBadge, NeutralTag } from '../../Components/ui/StatusBadge';
 import { FlashBanner } from '../../Components/ui/FlashBanner';
 import { Button, buttonClass } from '../../Components/ui/Button';
@@ -126,8 +127,29 @@ export default function Checkout({
                 <main
                     id="main-content"
                     tabIndex={-1}
-                    className="flex-1 flex items-center justify-center py-10 px-4"
+                    className="flex-1 flex flex-col items-center justify-center py-8 sm:py-10 px-4 gap-6"
                 >
+                    <ReceiptPrinter
+                        orderReference={orderSuccess.order_reference}
+                        eventTitle={orderSuccess.event_title}
+                        eventDate={orderSuccess.event_date}
+                        eventLocation={orderSuccess.event_location}
+                        buyerName={
+                            orderSuccess.tickets?.[0]?.attendee_name || auth?.user?.name || ''
+                        }
+                        paymentMethod="Tiket Gratis"
+                        items={[
+                            {
+                                label: orderSuccess.ticket_name || 'Tiket',
+                                quantity: orderSuccess.quantity || 1,
+                                amount: 'Gratis',
+                            },
+                        ]}
+                        totalFormatted="Gratis"
+                        totalTickets={orderSuccess.quantity || 1}
+                        invoiceHref={`/orders/${orderSuccess.order_reference}`}
+                    />
+
                     <Card className="p-6 sm:p-8 max-w-xl w-full space-y-6">
                         <div className="text-center space-y-2.5">
                             <div className="mx-auto size-12 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 flex items-center justify-center">

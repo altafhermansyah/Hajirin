@@ -160,15 +160,27 @@ class AdminUserController extends Controller
         $user = User::findOrFail($id);
         $validated = $request->validated();
 
-        // Cegah admin mendemote akunnya sendiri jika dia admin satu-satunya
-        if ($user->id === $request->user()->id && $validated['role'] !== 'ADMIN') {
-            $adminCount = User::where('role', 'ADMIN')->count();
-            if ($adminCount <= 1) {
+        // Cegah admin men-suspend atau mendemote akunnya sendiri jika dia admin aktif satu-satunya
+        if ($user->id === $request->user()->id) {
+            if (! empty($validated['status']) && $validated['status'] === 'SUSPENDED') {
                 throw ValidationException::withMessages([
-                    'role' => 'Anda tidak dapat mengubah role akun sendiri karena merupakan satu-satunya Admin di sistem.',
+                    'status' => 'Anda tidak dapat menangguhkan akun Administrator Anda sendiri.',
                 ]);
             }
+
+            if ($validated['role'] !== 'ADMIN') {
+                $activeAdminCount = User::where('role', 'ADMIN')->where('status', 'ACTIVE')->count();
+                if ($activeAdminCount <= 1) {
+                    throw ValidationException::withMessages([
+                        'role' => 'Anda tidak dapat mengubah role akun sendiri karena merupakan satu-satunya Admin aktif di sistem.',
+                    ]);
+                }
+            }
         }
+
+        $securityChanged = ($user->role !== $validated['role'])
+            || (! empty($validated['status']) && $user->status !== $validated['status'])
+            || ! empty($validated['password']);
 
         $payload = [
             'name' => $validated['name'],
@@ -185,7 +197,27 @@ class AdminUserController extends Controller
             $payload['password'] = Hash::make($validated['password']);
         }
 
+        if ($securityChanged) {
+            $payload['remember_token'] = Str::random(60);
+        }
+
         $user->forceFill($payload)->save();
+
+        if ($securityChanged && $user->id !== $request->user()->id) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        AuditLog::record(
+            action: 'admin.user_updated',
+            actorId: $request->user()->id,
+            subjectType: 'user',
+            subjectId: $user->id,
+            metadata: [
+                'role' => $user->role,
+                'status' => $user->status,
+                'password_changed' => ! empty($validated['password']),
+            ],
+        );
 
         return back()->with('success', "Data pengguna {$user->name} berhasil diperbarui.");
     }

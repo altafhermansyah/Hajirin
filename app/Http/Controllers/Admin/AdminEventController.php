@@ -124,8 +124,10 @@ class AdminEventController extends Controller
         // Filter Kategori
         if ($categoryFilter !== 'ALL' && $categoryFilter !== '') {
             $query->where(function ($q) use ($categoryFilter): void {
-                $q->where('categories.slug', $categoryFilter)
-                    ->orWhere('categories.id', $categoryFilter);
+                $q->where('categories.slug', $categoryFilter);
+                if (ctype_digit($categoryFilter)) {
+                    $q->orWhere('categories.id', (int) $categoryFilter);
+                }
             });
         }
 

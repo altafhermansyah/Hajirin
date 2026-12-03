@@ -71,16 +71,6 @@ export default function Navbar({
             onSearch
         ) {
             onSearch(val);
-            if (val.trim().length > 0) {
-                setTimeout(() => {
-                    const targetEl =
-                        document.getElementById('hasil-pencarian') ||
-                        document.getElementById('search-section');
-                    if (targetEl) {
-                        targetEl.scrollIntoView({ behavior: 'smooth' });
-                    }
-                }, 50);
-            }
         }
     };
 

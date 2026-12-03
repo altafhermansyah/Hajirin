@@ -145,7 +145,7 @@ export default function CategoryIndex({
     const handleCategoryClick = (category) => {
         setActiveSlug(category.slug);
         const nextUrl = category.slug === 'semua' ? '/kategori' : `/kategori/${category.slug}`;
-        window.history.replaceState({}, '', nextUrl);
+        window.history.replaceState(window.history.state, '', nextUrl);
     };
 
     return (
@@ -261,24 +261,30 @@ export default function CategoryIndex({
                         {filteredEvents.length > 0 ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
                                 {filteredEvents.map((event) => (
-                                    <Link
+                                    <article
                                         key={event.id}
-                                        href={`/event/${event.slug}`}
                                         className="bg-white rounded-xl border border-slate-200 overflow-hidden hover:border-slate-300 transition flex flex-col h-full group"
                                     >
                                         <div className="relative h-44 bg-slate-100 overflow-hidden">
-                                            <img
-                                                src={event.image}
-                                                alt={event.title}
-                                                loading="lazy"
-                                                decoding="async"
-                                                className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                                            />
-                                            <span className="absolute top-3 left-3 bg-white/95 px-2 py-0.5 rounded-md text-xs font-medium text-slate-800 backdrop-blur-xs">
+                                            <Link
+                                                href={`/event/${event.slug}`}
+                                                tabIndex={-1}
+                                                aria-hidden="true"
+                                                className="block size-full"
+                                            >
+                                                <img
+                                                    src={event.image}
+                                                    alt=""
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                                                />
+                                            </Link>
+                                            <span className="pointer-events-none absolute top-3 left-3 bg-white/95 px-2 py-0.5 rounded-md text-xs font-medium text-slate-800 backdrop-blur-xs">
                                                 {event.tag}
                                             </span>
                                             {event.badge && (
-                                                <span className="absolute bottom-2.5 left-3 bg-navy/80 text-white px-2 py-0.5 rounded-md text-xs font-medium backdrop-blur-xs">
+                                                <span className="pointer-events-none absolute bottom-2.5 left-3 bg-navy/80 text-white px-2 py-0.5 rounded-md text-xs font-medium backdrop-blur-xs">
                                                     {event.badge}
                                                 </span>
                                             )}
@@ -291,7 +297,7 @@ export default function CategoryIndex({
                                                         : `Simpan ${event.title} ke bookmark`
                                                 }
                                                 aria-pressed={bookmarkedSet.has(event.id)}
-                                                className={`absolute top-3 right-3 size-8 rounded-lg border flex items-center justify-center transition cursor-pointer ${
+                                                className={`absolute top-3 right-3 z-10 size-8 rounded-lg border flex items-center justify-center transition cursor-pointer ${
                                                     bookmarkedSet.has(event.id)
                                                         ? 'border-brand-blue bg-brand-blue text-white'
                                                         : 'border-slate-200/80 bg-white/95 text-slate-500 hover:text-slate-900'
@@ -307,7 +313,10 @@ export default function CategoryIndex({
                                                 />
                                             </button>
                                         </div>
-                                        <div className="p-4 flex flex-col flex-grow">
+                                        <Link
+                                            href={`/event/${event.slug}`}
+                                            className="p-4 flex flex-col flex-grow"
+                                        >
                                             <p className="text-brand-blue text-xs font-medium mb-1.5 flex items-center gap-1.5 tabular-nums">
                                                 <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
                                                 <span>{event.date}</span>
@@ -328,7 +337,7 @@ export default function CategoryIndex({
                                                     <span className="truncate">{event.organizer}</span>
                                                 </p>
                                             </div>
-                                        </div>
+                                        </Link>
                                         <div className="px-4 py-3 border-t border-slate-100 flex justify-between items-center bg-slate-50/50">
                                             <div>
                                                 <p className="text-xs text-slate-500">Mulai dari</p>
@@ -336,20 +345,24 @@ export default function CategoryIndex({
                                                     {event.price}
                                                 </p>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    if (!auth?.user) {
-                                                        e.preventDefault();
-                                                        openAuthModal('login');
-                                                    }
-                                                }}
-                                                className={buttonClass('outline', 'sm')}
-                                            >
-                                                Beli Tiket
-                                            </button>
+                                            {auth?.user ? (
+                                                <Link
+                                                    href={`/event/${event.slug}`}
+                                                    className={buttonClass('outline', 'sm')}
+                                                >
+                                                    Beli Tiket
+                                                </Link>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openAuthModal('login')}
+                                                    className={buttonClass('outline', 'sm')}
+                                                >
+                                                    Beli Tiket
+                                                </button>
+                                            )}
                                         </div>
-                                    </Link>
+                                    </article>
                                 ))}
                             </div>
                         ) : (

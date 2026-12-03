@@ -21,7 +21,7 @@ final class InAppNotification
             'id' => Str::uuid()->toString(),
             'user_id' => $userId,
             'type' => $type,
-            'title' => $title,
+            'title' => Str::limit($title, 200, '...'),
             'message' => $message,
             'action_url' => $actionUrl,
             'created_at' => now(),
@@ -41,6 +41,7 @@ final class InAppNotification
         ?string $actionUrl = null,
     ): void {
         $now = now();
+        $safeTitle = Str::limit($title, 200, '...');
         $buffer = [];
 
         foreach ($userIds as $userId) {
@@ -48,7 +49,7 @@ final class InAppNotification
                 'id' => Str::uuid()->toString(),
                 'user_id' => $userId,
                 'type' => $type,
-                'title' => $title,
+                'title' => $safeTitle,
                 'message' => $message,
                 'action_url' => $actionUrl,
                 'created_at' => $now,

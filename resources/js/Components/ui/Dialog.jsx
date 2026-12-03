@@ -5,6 +5,8 @@ import { cn } from '../../lib/utils';
 export function Dialog({ open, onOpenChange, ariaLabelledBy, ariaLabel, maxWidth = 'max-w-[440px]', children }) {
     const dialogRef = useRef(null);
     const pressedOutsideRef = useRef(false);
+    const openRef = useRef(open);
+    openRef.current = open;
 
     useEffect(() => {
         const dialog = dialogRef.current;
@@ -26,6 +28,12 @@ export function Dialog({ open, onOpenChange, ariaLabelledBy, ariaLabel, maxWidth
         const handleClose = () => {
             dialog.returnValue = '';
             onOpenChange?.(false);
+            // Jika induk menahan open={true} (misal saat submit async), buka kembali dialog agar DOM & React tetap sinkron
+            queueMicrotask(() => {
+                if (openRef.current && dialog.isConnected && !dialog.open) {
+                    dialog.showModal();
+                }
+            });
         };
 
         const isOutside = (event) => {

@@ -58,6 +58,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'payment_completed' => fn () => (bool) $request->session()->get('payment_completed', false),
                 'password_reset_status' => fn () => $request->session()->get('password_reset_status'),
                 'password_reset_completed' => fn () => $request->session()->get('password_reset_completed'),
             ],

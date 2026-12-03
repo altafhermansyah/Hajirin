@@ -35,6 +35,7 @@ class CategoryController extends Controller
                     ->where('eo_applications.status', '=', 'APPROVED');
             })
             ->whereIn('events.status', ['PUBLISHED', 'ONGOING'])
+            ->where('events.ends_at', '>', now())
             ->when($matchedCategory !== null, fn ($query) => $query->where('events.category_id', $matchedCategory->id))
             ->select(
                 'events.id',

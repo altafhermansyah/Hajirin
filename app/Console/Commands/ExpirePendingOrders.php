@@ -3,30 +3,23 @@
 namespace App\Console\Commands;
 
 use App\Models\Order;
-use App\Support\InAppNotification;
-use App\Support\OrderQuota;
+use App\Support\Midtrans;
+use App\Support\OrderSettlement;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class ExpirePendingOrders extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'hajirin:expire-pending-orders';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Kedaluwarsakan pesanan PENDING yang melewati batas waktu dan kembalikan kuota tiket';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $expiredOrderIds = Order::query()
@@ -39,7 +32,7 @@ class ExpirePendingOrders extends Command
         $processedCount = 0;
 
         foreach ($expiredOrderIds as $orderId) {
-            DB::transaction(function () use ($orderId, &$processedCount): void {
+            $expiredReference = DB::transaction(function () use ($orderId, &$processedCount): ?string {
                 $order = Order::query()
                     ->with(['items.ticketType', 'event:id,title'])
                     ->whereKey($orderId)
@@ -47,31 +40,18 @@ class ExpirePendingOrders extends Command
                     ->first();
 
                 if (! $order || $order->status !== 'PENDING' || $order->expires_at->isFuture()) {
-                    return;
+                    return null;
                 }
 
-                $order->forceFill(['status' => 'EXPIRED'])->save();
-
-                DB::table('payments')
-                    ->where('order_id', $order->id)
-                    ->where('status', 'PENDING')
-                    ->update([
-                        'status' => 'FAILED',
-                        'updated_at' => now(),
-                    ]);
-
-                OrderQuota::restoreForOrder($order);
-
-                InAppNotification::send(
-                    userId: $order->user_id,
-                    type: 'PAYMENT_FAILED',
-                    title: 'Pesanan Tiket Kedaluwarsa',
-                    message: "Batas waktu pembayaran pesanan {$order->order_reference} untuk event \"{$order->event?->title}\" telah berakhir. Kuota tiket telah dikembalikan.",
-                    actionUrl: '/dashboard#pesanan',
-                );
-
+                OrderSettlement::failLockedOrderAndRestoreQuota($order, 'EXPIRED');
                 $processedCount++;
+
+                return $order->order_reference;
             });
+
+            if ($expiredReference !== null) {
+                Midtrans::cancelTransaction($expiredReference);
+            }
         }
 
         $this->info("Berhasil mengkedaluwarsakan {$processedCount} pesanan PENDING.");

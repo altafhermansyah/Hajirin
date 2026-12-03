@@ -152,10 +152,12 @@ export default function OrderDetail({
                                 </Button>
                             )}
 
-                            <Button variant="outline" size="sm" onClick={handlePrint}>
-                                <Printer className="size-3.5 text-slate-500" aria-hidden="true" />
-                                <span>Cetak Invoice</span>
-                            </Button>
+                            {isPaid && (
+                                <Button variant="outline" size="sm" onClick={handlePrint}>
+                                    <Printer className="size-3.5 text-slate-500" aria-hidden="true" />
+                                    <span>Cetak Invoice</span>
+                                </Button>
+                            )}
                         </div>
                     </div>
 
@@ -235,7 +237,13 @@ export default function OrderDetail({
                                     </span>
                                 </div>
                                 <p className="text-xs text-slate-500 mt-1">
-                                    Invoice Resmi Pemesanan Tiket Event
+                                    {isPaid
+                                        ? 'Invoice Resmi Pemesanan Tiket Event'
+                                        : isCancelled
+                                          ? 'Ringkasan Pesanan (Dibatalkan)'
+                                          : isExpired
+                                            ? 'Ringkasan Pesanan (Kedaluwarsa)'
+                                            : 'Ringkasan Tagihan Pesanan Tiket'}
                                 </p>
                             </div>
 

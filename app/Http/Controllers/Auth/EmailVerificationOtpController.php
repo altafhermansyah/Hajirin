@@ -111,49 +111,42 @@ class EmailVerificationOtpController extends Controller
 
         $code = (string) $request->validated('code');
 
-        $record = DB::table('email_verification_codes')
-            ->where('user_id', $user->id)
-            ->where('purpose', 'VERIFY_EMAIL')
-            ->orderByDesc('created_at')
-            ->first();
+        $errorMessage = DB::transaction(function () use ($user, $code): ?string {
+            $record = DB::table('email_verification_codes')
+                ->where('user_id', $user->id)
+                ->where('purpose', 'VERIFY_EMAIL')
+                ->orderByDesc('created_at')
+                ->lockForUpdate()
+                ->first();
 
-        if (! $record) {
-            throw ValidationException::withMessages([
-                'code' => 'Belum ada kode verifikasi aktif. Silakan klik Kirim Kode terlebih dahulu.',
-            ]);
-        }
-
-        if (Carbon::parse($record->expires_at)->isPast()) {
-            DB::table('email_verification_codes')->where('id', $record->id)->delete();
-
-            throw ValidationException::withMessages([
-                'code' => 'Kode verifikasi sudah kedaluwarsa. Silakan kirim ulang kode baru.',
-            ]);
-        }
-
-        if (! Hash::check($code, (string) $record->code_hash)) {
-            $nextAttempts = ((int) $record->attempts) + 1;
-
-            if ($nextAttempts >= self::OTP_MAX_ATTEMPTS) {
-                DB::table('email_verification_codes')->where('id', $record->id)->delete();
-
-                throw ValidationException::withMessages([
-                    'code' => 'Terlalu banyak percobaan salah (maksimal 5x). Kode telah dihanguskan, silakan kirim ulang kode baru.',
-                ]);
+            if (! $record) {
+                return 'Belum ada kode verifikasi aktif. Silakan klik Kirim Kode terlebih dahulu.';
             }
 
-            DB::table('email_verification_codes')
-                ->where('id', $record->id)
-                ->update(['attempts' => $nextAttempts]);
+            if (Carbon::parse($record->expires_at)->isPast()) {
+                DB::table('email_verification_codes')->where('id', $record->id)->delete();
 
-            $remaining = self::OTP_MAX_ATTEMPTS - $nextAttempts;
+                return 'Kode verifikasi sudah kedaluwarsa. Silakan kirim ulang kode baru.';
+            }
 
-            throw ValidationException::withMessages([
-                'code' => "Kode verifikasi tidak cocok. Sisa kesempatan: {$remaining}x.",
-            ]);
-        }
+            if (! Hash::check($code, (string) $record->code_hash)) {
+                $nextAttempts = ((int) $record->attempts) + 1;
 
-        DB::transaction(function () use ($user): void {
+                if ($nextAttempts >= self::OTP_MAX_ATTEMPTS) {
+                    DB::table('email_verification_codes')->where('id', $record->id)->delete();
+
+                    return 'Terlalu banyak percobaan salah (maksimal 5x). Kode telah dihanguskan, silakan kirim ulang kode baru.';
+                }
+
+                DB::table('email_verification_codes')
+                    ->where('id', $record->id)
+                    ->update(['attempts' => $nextAttempts]);
+
+                $remaining = self::OTP_MAX_ATTEMPTS - $nextAttempts;
+
+                return "Kode verifikasi tidak cocok. Sisa kesempatan: {$remaining}x.";
+            }
+
             $user->forceFill([
                 'email_verified_at' => now(),
             ])->save();
@@ -162,7 +155,15 @@ class EmailVerificationOtpController extends Controller
                 ->where('user_id', $user->id)
                 ->where('purpose', 'VERIFY_EMAIL')
                 ->delete();
+
+            return null;
         });
+
+        if ($errorMessage !== null) {
+            throw ValidationException::withMessages([
+                'code' => $errorMessage,
+            ]);
+        }
 
         return back()->with(
             'success',

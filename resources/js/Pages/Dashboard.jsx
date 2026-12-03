@@ -95,7 +95,7 @@ export default function Dashboard({ auth, dashboard }) {
 
     const handleTabChange = (tabKey) => {
         setActiveTab(tabKey);
-        window.history.replaceState(null, '', `#${tabKey}`);
+        window.history.replaceState(window.history.state, '', `#${tabKey}`);
     };
 
     const handleAvatarChange = (e) => {

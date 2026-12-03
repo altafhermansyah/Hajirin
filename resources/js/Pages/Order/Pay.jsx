@@ -24,6 +24,7 @@ import { Card } from '../../Components/ui/Card';
 import { StatusBadge, NeutralTag } from '../../Components/ui/StatusBadge';
 import { FlashBanner } from '../../Components/ui/FlashBanner';
 import { Button, buttonClass } from '../../Components/ui/Button';
+import { Modal } from '../../Components/ui/Dialog';
 
 function formatTimer(secondsLeft) {
     const safe = Math.max(0, secondsLeft);
@@ -46,6 +47,7 @@ export default function OrderPay({
     const [isConfirming, setIsConfirming] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
+    const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
     const [isOpeningSnap, setIsOpeningSnap] = useState(false);
     const [snapReady, setSnapReady] = useState(
         () => typeof window !== 'undefined' && Boolean(window.snap)
@@ -233,7 +235,10 @@ export default function OrderPay({
             {},
             {
                 preserveScroll: true,
-                onFinish: () => setIsCancelling(false),
+                onFinish: () => {
+                    setIsCancelling(false);
+                    setIsCancelModalOpen(false);
+                },
             }
         );
     };
@@ -626,7 +631,7 @@ export default function OrderPay({
                                                     disabled={
                                                         !isPending || isSyncing || isOpeningSnap
                                                     }
-                                                    onClick={handleCancelOrder}
+                                                    onClick={() => setIsCancelModalOpen(true)}
                                                     className="w-full"
                                                 >
                                                     <span>
@@ -799,7 +804,7 @@ export default function OrderPay({
                                                     size="md"
                                                     loading={isCancelling}
                                                     disabled={!isPending || isConfirming}
-                                                    onClick={handleCancelOrder}
+                                                    onClick={() => setIsCancelModalOpen(true)}
                                                     className="w-full"
                                                 >
                                                     <span>
@@ -898,6 +903,53 @@ export default function OrderPay({
                     </div>
                 </main>
             </div>
+
+            <Modal
+                open={isCancelModalOpen}
+                onClose={() => {
+                    if (!isCancelling) setIsCancelModalOpen(false);
+                }}
+                title="Batalkan Pesanan Ini?"
+                description="Kuota tiket yang sedang ditahan akan langsung dilepas dan pesanan tidak dapat dibayar kembali."
+                maxWidth="max-w-md"
+            >
+                <div className="space-y-4">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700 space-y-1">
+                        <p>
+                            Nomor Pesanan:{' '}
+                            <span className="font-mono font-semibold text-slate-900">
+                                {order.orderReference}
+                            </span>
+                        </p>
+                        <p>
+                            Total Tagihan:{' '}
+                            <span className="font-semibold text-slate-900 tabular-nums">
+                                {order.formattedTotalAmount}
+                            </span>
+                        </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isCancelling}
+                            onClick={() => setIsCancelModalOpen(false)}
+                        >
+                            Kembali
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            loading={isCancelling}
+                            onClick={handleCancelOrder}
+                        >
+                            {isCancelling ? 'Membatalkan...' : 'Ya, Batalkan Pesanan'}
+                        </Button>
+                    </div>
+                </div>
+            </Modal>
         </>
     );
 }

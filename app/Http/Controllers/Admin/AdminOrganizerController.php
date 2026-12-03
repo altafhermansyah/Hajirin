@@ -392,7 +392,20 @@ class AdminOrganizerController extends Controller
         DB::transaction(function () use ($user, $reason): void {
             $user->forceFill([
                 'role' => 'USER',
+                'remember_token' => Str::random(60),
             ])->save();
+
+            // Perbarui pengajuan APPROVED lama agar tidak membentur uq_eo_applications_approved_user saat pengajuan ulang
+            DB::table('eo_applications')
+                ->where('user_id', $user->id)
+                ->where('status', 'APPROVED')
+                ->update([
+                    'status' => 'REJECTED',
+                    'rejection_reason' => Str::limit($reason, 500, ''),
+                    'updated_at' => now(),
+                ]);
+
+            DB::table('sessions')->where('user_id', $user->id)->delete();
 
             DB::table('notifications')->insert([
                 'id' => Str::uuid()->toString(),

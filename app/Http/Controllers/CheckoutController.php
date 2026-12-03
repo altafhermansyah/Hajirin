@@ -219,6 +219,7 @@ class CheckoutController extends Controller
 
                 $event = Event::where('id', $validated['event_id'])
                     ->whereIn('status', ['PUBLISHED', 'ONGOING'])
+                    ->where('ends_at', '>', now())
                     ->firstOrFail();
 
                 $totalAmount = 0;
@@ -426,7 +427,8 @@ class CheckoutController extends Controller
         if ($order->status === 'PAID') {
             return redirect()
                 ->route('my-tickets.show', $order->order_reference)
-                ->with('success', 'Pesanan ini sudah lunas. E-tiket Anda siap digunakan.');
+                ->with('success', 'Pesanan ini sudah lunas. E-tiket Anda siap digunakan.')
+                ->with('payment_completed', true);
         }
 
         $event = $order->event;
@@ -555,7 +557,8 @@ class CheckoutController extends Controller
         if ($order->status === 'PAID') {
             return redirect()
                 ->route('my-tickets.show', $orderReference)
-                ->with('success', 'Pembayaran pesanan ini sudah lunas. E-tiket Anda siap digunakan.');
+                ->with('success', 'Pembayaran pesanan ini sudah lunas. E-tiket Anda siap digunakan.')
+                ->with('payment_completed', true);
         }
 
         if ($order->status !== 'PENDING') {
@@ -660,7 +663,8 @@ class CheckoutController extends Controller
         return match ($outcome) {
             'paid' => redirect()
                 ->route('my-tickets.show', $orderReference)
-                ->with('success', 'Pembayaran berhasil diverifikasi via Midtrans! E-tiket resmi Anda kini telah aktif.'),
+                ->with('success', 'Pembayaran berhasil diverifikasi via Midtrans! E-tiket resmi Anda kini telah aktif.')
+                ->with('payment_completed', true),
             'expired' => redirect()
                 ->route('orders.pay', $orderReference)
                 ->with('error', 'Transaksi di Midtrans telah kedaluwarsa. Kuota tiket telah dikembalikan.'),
@@ -737,7 +741,8 @@ class CheckoutController extends Controller
                 ->with('error', 'Pesanan ini sudah tidak dapat dibayar.'),
             default => redirect()
                 ->route('my-tickets.show', $orderReference)
-                ->with('success', 'Pembayaran berhasil dikonfirmasi! E-tiket resmi Anda kini telah aktif.'),
+                ->with('success', 'Pembayaran berhasil dikonfirmasi! E-tiket resmi Anda kini telah aktif.')
+                ->with('payment_completed', true),
         };
     }
 

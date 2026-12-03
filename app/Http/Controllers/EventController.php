@@ -115,6 +115,7 @@ class EventController extends Controller
             })
             ->where('events.id', '!=', $event->id)
             ->whereIn('events.status', ['PUBLISHED', 'ONGOING'])
+            ->where('events.ends_at', '>', now())
             ->select(
                 'events.id',
                 'events.title',
@@ -162,6 +163,7 @@ class EventController extends Controller
             'time' => $formattedTime,
             'starts_at' => $event->starts_at,
             'ends_at' => $event->ends_at,
+            'isExpired' => $endDate->isPast(),
             'location' => $event->venue_name ?: ($event->event_type === 'ONLINE' ? 'Online Event' : 'Lokasi Segera Diumumkan'),
             'fullAddress' => $event->address ?: ($event->event_type === 'ONLINE' ? 'Diselenggarakan secara daring. Tautan meeting akan dikirim via email dan e-tiket.' : '-'),
             'organizer' => $event->organizer,
@@ -205,7 +207,8 @@ class EventController extends Controller
                 $join->on('eo_applications.user_id', '=', 'users.id')
                     ->where('eo_applications.status', '=', 'APPROVED');
             })
-            ->whereIn('events.status', ['PUBLISHED', 'ONGOING']);
+            ->whereIn('events.status', ['PUBLISHED', 'ONGOING'])
+            ->where('events.ends_at', '>', now());
 
         if ($selectedCity !== '' && $selectedCity !== 'Semua Kota') {
             $cityPattern = '%'.$escapeLike($selectedCity).'%';

@@ -110,7 +110,7 @@ final class Midtrans
         $remainingSeconds = $order->expires_at
             ? now()->diffInSeconds($order->expires_at, false)
             : 900;
-        $expiryMinutes = max(1, min(15, (int) ceil($remainingSeconds / 60)));
+        $expiryMinutes = max(1, min(15, (int) floor($remainingSeconds / 60)));
 
         $customerDetails = [
             'first_name' => Str::limit(trim((string) ($order->attendee_name ?: 'Pembeli Hajirin')), 100, ''),

@@ -319,9 +319,9 @@ class EoEventController extends Controller
                 abort(403, 'Akses ditolak: Anda bukan penyelenggara event ini.');
             }
 
-            if ($event->status === 'CANCELLED') {
+            if (in_array($event->status, ['CANCELLED', 'COMPLETED'], true)) {
                 throw ValidationException::withMessages([
-                    'title' => 'Event yang telah dibatalkan tidak dapat diubah kembali.',
+                    'title' => 'Event yang sudah selesai atau dibatalkan tidak dapat diubah kembali.',
                 ]);
             }
 

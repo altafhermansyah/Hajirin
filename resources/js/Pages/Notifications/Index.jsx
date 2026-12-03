@@ -265,13 +265,10 @@ export default function NotificationsIndex({
                                                     {hasLink && (
                                                         <Link
                                                             href={item.actionUrl}
-                                                            onClick={() => {
+                                                            onClick={(e) => {
                                                                 if (!item.isRead) {
-                                                                    router.post(
-                                                                        `/notifications/${item.id}/read`,
-                                                                        { stay: true },
-                                                                        { preserveState: true, preserveScroll: true }
-                                                                    );
+                                                                    e.preventDefault();
+                                                                    router.post(`/notifications/${item.id}/read`);
                                                                 }
                                                             }}
                                                             className={buttonClass('outline', 'sm')}

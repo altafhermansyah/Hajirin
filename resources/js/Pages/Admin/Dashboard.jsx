@@ -614,7 +614,10 @@ export default function AdminDashboard({
                                         </td>
 
                                         <td className="py-3.5 px-5">
-                                            <StatusBadge tone="success" label="Aktif" />
+                                            <StatusBadge
+                                                tone={item.status === 'SUSPENDED' ? 'danger' : 'success'}
+                                                label={item.status === 'SUSPENDED' ? 'Ditangguhkan' : 'Aktif'}
+                                            />
                                         </td>
                                     </tr>
                                 ))

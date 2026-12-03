@@ -133,7 +133,11 @@ export default function AdminReportIndex({
                 <CardHeader
                     title="Rekapitulasi Penjualan & Bagi Hasil per Event"
                     description="Transparansi omset kotor, potongan fee platform 5%, dan alokasi dana bersih EO."
-                    action={<NeutralTag className="tabular-nums">{eventReports.length} Event</NeutralTag>}
+                    action={
+                        <NeutralTag className="tabular-nums">
+                            {eventReports?.total ?? eventReportRows.length} Event
+                        </NeutralTag>
+                    }
                 />
 
                 <UnderlineTabs

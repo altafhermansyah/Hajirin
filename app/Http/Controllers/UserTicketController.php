@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Refund;
+use App\Support\Midtrans;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,6 +47,7 @@ class UserTicketController extends Controller
                 'orders.created_at as order_created_at',
                 'orders.paid_at',
                 'payments.method as payment_method',
+                'payments.gateway_payment_type',
                 'payments.payment_reference',
                 'events.id as event_id',
                 'events.title as event_title',
@@ -197,7 +199,13 @@ class UserTicketController extends Controller
             'paidAt' => $isOrderBuyer && $order->paid_at
                 ? Carbon::parse($order->paid_at)->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y • H:i').' WIB'
                 : '-',
-            'paymentMethod' => $isOrderBuyer ? ($order->payment_method ?: ($totalAmount <= 0 ? 'FREE' : 'QRIS')) : null,
+            'paymentMethod' => $isOrderBuyer
+                ? Midtrans::formatPaymentMethodLabel(
+                    $order->payment_method,
+                    $order->gateway_payment_type,
+                    $totalAmount <= 0
+                )
+                : null,
             'paymentReference' => $isOrderBuyer ? ($order->payment_reference ?: '-') : null,
             'totalTickets' => $tickets->count(),
             'isOrderBuyer' => $isOrderBuyer,

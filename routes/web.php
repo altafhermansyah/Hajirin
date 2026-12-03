@@ -189,12 +189,13 @@ Route::middleware(['auth', 'active', 'eo'])->prefix('eo')->name('eo.')->group(fu
     Route::post('/events', [EoEventController::class, 'store'])
         ->middleware('throttle:uploads')
         ->name('events.store');
-    Route::get('/events/{id}/edit', [EoEventController::class, 'edit'])->name('events.edit');
+    Route::get('/events/{id}/edit', [EoEventController::class, 'edit'])->whereUuid('id')->name('events.edit');
     Route::put('/events/{id}', [EoEventController::class, 'update'])
+        ->whereUuid('id')
         ->middleware('throttle:uploads')
         ->name('events.update');
-    Route::post('/events/{id}/submit', [EoEventController::class, 'submitForReview'])->name('events.submit');
-    Route::post('/events/{id}/cancel', [EoEventController::class, 'cancel'])->name('events.cancel');
+    Route::post('/events/{id}/submit', [EoEventController::class, 'submitForReview'])->whereUuid('id')->name('events.submit');
+    Route::post('/events/{id}/cancel', [EoEventController::class, 'cancel'])->whereUuid('id')->name('events.cancel');
 
     Route::get('/attendees', [EoAttendeeController::class, 'index'])->name('attendees.index');
     Route::get('/attendees/export', [EoAttendeeController::class, 'export'])->name('attendees.export');
@@ -228,19 +229,19 @@ Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')-
 
     // Kelola Event Platform
     Route::get('/events', [AdminEventController::class, 'index'])->name('events.index');
-    Route::post('/events/{id}/approve', [AdminEventController::class, 'approve'])->name('events.approve');
-    Route::post('/events/{id}/reject', [AdminEventController::class, 'reject'])->name('events.reject');
-    Route::post('/events/{id}/cancel', [AdminEventController::class, 'cancel'])->name('events.cancel');
-    Route::delete('/events/{id}', [AdminEventController::class, 'destroy'])->name('events.destroy');
+    Route::post('/events/{id}/approve', [AdminEventController::class, 'approve'])->whereUuid('id')->name('events.approve');
+    Route::post('/events/{id}/reject', [AdminEventController::class, 'reject'])->whereUuid('id')->name('events.reject');
+    Route::post('/events/{id}/cancel', [AdminEventController::class, 'cancel'])->whereUuid('id')->name('events.cancel');
+    Route::delete('/events/{id}', [AdminEventController::class, 'destroy'])->whereUuid('id')->name('events.destroy');
 
     // Manajemen Organizer (EO) & Verifikasi Dokumen
     Route::get('/organizers', [AdminOrganizerController::class, 'index'])->name('organizers.index');
     Route::get('/organizers/applications', [AdminOrganizerController::class, 'applications'])->name('organizers.applications');
-    Route::get('/organizers/applications/{id}/document', [AdminOrganizerController::class, 'showDocument'])->name('organizers.document');
-    Route::post('/organizers/applications/{id}/approve', [AdminOrganizerController::class, 'approveApplication'])->name('organizers.approve');
-    Route::post('/organizers/applications/{id}/reject', [AdminOrganizerController::class, 'rejectApplication'])->name('organizers.reject');
-    Route::patch('/organizers/{id}/toggle-status', [AdminOrganizerController::class, 'toggleStatus'])->name('organizers.toggle-status');
-    Route::post('/organizers/{id}/revoke', [AdminOrganizerController::class, 'revoke'])->name('organizers.revoke');
+    Route::get('/organizers/applications/{id}/document', [AdminOrganizerController::class, 'showDocument'])->whereUuid('id')->name('organizers.document');
+    Route::post('/organizers/applications/{id}/approve', [AdminOrganizerController::class, 'approveApplication'])->whereUuid('id')->name('organizers.approve');
+    Route::post('/organizers/applications/{id}/reject', [AdminOrganizerController::class, 'rejectApplication'])->whereUuid('id')->name('organizers.reject');
+    Route::patch('/organizers/{id}/toggle-status', [AdminOrganizerController::class, 'toggleStatus'])->whereUuid('id')->name('organizers.toggle-status');
+    Route::post('/organizers/{id}/revoke', [AdminOrganizerController::class, 'revoke'])->whereUuid('id')->name('organizers.revoke');
 
     // Kelola Kategori Event (Data Master Kategori - Resource Controller)
     Route::resource('categories', AdminCategoryController::class)
@@ -249,22 +250,22 @@ Route::middleware(['auth', 'active', 'admin'])->prefix('admin')->name('admin.')-
     // Kelola Pengguna (User Management)
     Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
     Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
-    Route::put('/users/{id}', [AdminUserController::class, 'update'])->name('users.update');
-    Route::patch('/users/{id}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
-    Route::delete('/users/{id}', [AdminUserController::class, 'destroy'])->name('users.destroy');
+    Route::put('/users/{id}', [AdminUserController::class, 'update'])->whereUuid('id')->name('users.update');
+    Route::patch('/users/{id}/toggle-status', [AdminUserController::class, 'toggleStatus'])->whereUuid('id')->name('users.toggle-status');
+    Route::delete('/users/{id}', [AdminUserController::class, 'destroy'])->whereUuid('id')->name('users.destroy');
 
     // Manajemen Pesanan & Transaksi Tiket
     Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
-    Route::patch('/orders/{id}/mark-as-paid', [AdminOrderController::class, 'markAsPaid'])->name('orders.mark-as-paid');
+    Route::patch('/orders/{id}/mark-as-paid', [AdminOrderController::class, 'markAsPaid'])->whereUuid('id')->name('orders.mark-as-paid');
 
     // Manajemen E-Tiket Individu
     Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
-    Route::post('/tickets/{id}/check-in', [AdminTicketController::class, 'checkIn'])->name('tickets.check-in');
+    Route::post('/tickets/{id}/check-in', [AdminTicketController::class, 'checkIn'])->whereUuid('id')->name('tickets.check-in');
 
     // Manajemen Pengembalian Dana (Refund)
     Route::get('/refunds', [AdminRefundController::class, 'index'])->name('refunds.index');
-    Route::post('/refunds/{id}/approve', [AdminRefundController::class, 'approve'])->name('refunds.approve');
-    Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject'])->name('refunds.reject');
+    Route::post('/refunds/{id}/approve', [AdminRefundController::class, 'approve'])->whereUuid('id')->name('refunds.approve');
+    Route::post('/refunds/{id}/reject', [AdminRefundController::class, 'reject'])->whereUuid('id')->name('refunds.reject');
 
     // Check-in Scanner Platform
     Route::get('/scanner', [AdminCheckInController::class, 'index'])->name('scanner.index');

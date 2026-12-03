@@ -53,8 +53,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'city' => 'Jakarta Selatan',
             'venue_name' => 'Balai Kartini Exhibition Center',
             'address' => 'Jl. Gatot Subroto Kav. 37, Kuningan, Jakarta Selatan',
-            'starts_at' => '2026-12-10 09:00:00',
-            'ends_at' => '2026-12-10 17:00:00',
+            'starts_at' => now()->addDays(10)->setTime(9, 0)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(10)->setTime(17, 0)->format('Y-m-d H:i:s'),
             'banner' => $banner,
             'submit_action' => 'PENDING_REVIEW',
             'tickets' => [
@@ -64,8 +64,8 @@ class EoEventAndTicketManagementTest extends TestCase
                     'description' => 'Tiket masuk konferensi utama.',
                     'quota' => 50,
                     'max_per_order' => 3,
-                    'sale_start' => '2026-11-01 08:00:00',
-                    'sale_end' => '2026-11-30 23:59:00',
+                    'sale_start' => now()->addDays(1)->setTime(8, 0)->format('Y-m-d H:i:s'),
+                    'sale_end' => now()->addDays(9)->setTime(23, 59)->format('Y-m-d H:i:s'),
                     'price' => 150000,
                 ],
                 [
@@ -128,8 +128,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'city' => '',
             'venue_name' => '',
             'address' => '',
-            'starts_at' => '2026-12-10 17:00:00',
-            'ends_at' => '2026-12-10 09:00:00',
+            'starts_at' => now()->addDays(10)->setTime(17, 0)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(10)->setTime(9, 0)->format('Y-m-d H:i:s'),
             'submit_action' => 'DRAFT',
             'tickets' => [
                 [
@@ -168,8 +168,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'description' => 'Belajar merancang design system skalabel untuk aplikasi enterprise.',
             'event_type' => 'ONLINE',
             'online_url' => 'https://zoom.us/j/999888777',
-            'starts_at' => '2026-12-15 13:00:00',
-            'ends_at' => '2026-12-15 16:00:00',
+            'starts_at' => now()->addDays(15)->setTime(13, 0)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(15)->setTime(16, 0)->format('Y-m-d H:i:s'),
             'banner_path' => '/images/events/design_hero.webp',
         ]);
         $event->forceFill(['status' => 'DRAFT'])->save();
@@ -199,8 +199,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'description' => 'Belajar merancang design system skalabel untuk aplikasi enterprise modern.',
             'event_type' => 'ONLINE',
             'online_url' => 'https://zoom.us/j/999888777',
-            'starts_at' => '2026-12-15 13:00:00',
-            'ends_at' => '2026-12-15 16:00:00',
+            'starts_at' => now()->addDays(15)->setTime(13, 0)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(15)->setTime(16, 0)->format('Y-m-d H:i:s'),
             'submit_action' => 'DRAFT',
             'tickets' => [
                 [
@@ -220,8 +220,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'description' => 'Belajar merancang design system skalabel untuk aplikasi enterprise modern.',
             'event_type' => 'ONLINE',
             'online_url' => 'https://zoom.us/j/999888777',
-            'starts_at' => '2026-12-15 13:00:00',
-            'ends_at' => '2026-12-15 16:00:00',
+            'starts_at' => now()->addDays(15)->setTime(13, 0)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(15)->setTime(16, 0)->format('Y-m-d H:i:s'),
             'submit_action' => 'PENDING_REVIEW',
             'tickets' => [
                 [
@@ -268,8 +268,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'description' => 'Deskripsi acara milik EO pertama yang dilindungi otorisasi.',
             'event_type' => 'ONLINE',
             'online_url' => 'https://meet.google.com/abc-defg-hij',
-            'starts_at' => '2026-12-20 10:00:00',
-            'ends_at' => '2026-12-20 12:00:00',
+            'starts_at' => now()->addDays(20)->setTime(10, 0)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(20)->setTime(12, 0)->format('Y-m-d H:i:s'),
         ]);
         $event->forceFill(['status' => 'DRAFT'])->save();
 
@@ -296,8 +296,8 @@ class EoEventAndTicketManagementTest extends TestCase
             'city' => 'Bandung',
             'venue_name' => 'Amphitheater Dago Tea House',
             'address' => 'Jl. Bukit Dago Utara No. 53, Bandung',
-            'starts_at' => '2026-12-25 15:30:00',
-            'ends_at' => '2026-12-25 21:00:00',
+            'starts_at' => now()->addDays(25)->setTime(15, 30)->format('Y-m-d H:i:s'),
+            'ends_at' => now()->addDays(25)->setTime(21, 0)->format('Y-m-d H:i:s'),
         ]);
         $event->forceFill(['status' => 'PENDING_REVIEW'])->save();
 
