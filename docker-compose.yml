@@ -1,0 +1,91 @@
+services:
+  app:
+    build:
+      context: .
+      target: app
+    container_name: hajirin-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - storage_data:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - hajirin
+
+  nginx:
+    build:
+      context: .
+      target: web
+    container_name: hajirin-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - storage_data:/var/www/html/storage:ro
+    depends_on:
+      - app
+    networks:
+      - hajirin
+
+  db:
+    image: postgres:16-alpine
+    container_name: hajirin-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-hajirin}
+      POSTGRES_USER: ${DB_USERNAME:-hajirin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD harus diisi di .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-hajirin} -d ${DB_DATABASE:-hajirin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - hajirin
+
+  queue:
+    build:
+      context: .
+      target: app
+    container_name: hajirin-queue
+    restart: unless-stopped
+    command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+    env_file:
+      - .env
+    volumes:
+      - storage_data:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - hajirin
+
+  scheduler:
+    build:
+      context: .
+      target: app
+    container_name: hajirin-scheduler
+    restart: unless-stopped
+    command: php artisan schedule:work
+    env_file:
+      - .env
+    volumes:
+      - storage_data:/var/www/html/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - hajirin
+
+volumes:
+  pgdata:
+  storage_data:
+
+networks:
+  hajirin:
+    driver: bridge
