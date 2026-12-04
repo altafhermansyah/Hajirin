@@ -88,7 +88,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('throttle:5,60')
         ->name('profile.destroy');
 
-    // Route Halaman Detail E-Tiket & Scan QR + Transfer Tiket
+    // Route Halaman Daftar & Detail E-Tiket + Scan QR + Transfer Tiket
+    Route::get('/my-tickets', [UserTicketController::class, 'index'])->name('my-tickets.index');
     Route::get('/my-tickets/{orderReference}', [UserTicketController::class, 'show'])->name('my-tickets.show');
     Route::post('/tickets/{ticket}/transfer', [TicketTransferController::class, 'initiate'])
         ->middleware('throttle:user-actions')

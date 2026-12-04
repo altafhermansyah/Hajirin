@@ -14,6 +14,128 @@ use Inertia\Response;
 class UserTicketController extends Controller
 {
     /**
+     * Tampilkan halaman khusus daftar e-tiket pengguna (aktif & riwayat) bergaya stub tiket ringkas.
+     */
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $userId = $user->id;
+        $now = now();
+
+        $rawTickets = DB::table('tickets')
+            ->join('orders', 'orders.id', '=', 'tickets.order_id')
+            ->join('events', 'events.id', '=', 'orders.event_id')
+            ->join('order_items', 'order_items.id', '=', 'tickets.order_item_id')
+            ->join('ticket_types', 'ticket_types.id', '=', 'order_items.ticket_type_id')
+            ->whereRaw('COALESCE(tickets.holder_user_id, orders.user_id) = ?', [$userId])
+            ->where('orders.status', 'PAID')
+            ->select(
+                'tickets.id',
+                'tickets.order_id',
+                'tickets.ticket_code',
+                'tickets.status as ticket_status',
+                'tickets.created_at',
+                'orders.order_reference',
+                'orders.user_id as order_buyer_id',
+                'events.title as event_title',
+                'events.starts_at',
+                'events.ends_at',
+                'events.venue_name',
+                'events.city as event_city',
+                'events.event_type',
+                'ticket_types.name as ticket_type_name'
+            )
+            ->orderByDesc('tickets.created_at')
+            ->get();
+
+        $ticketIds = $rawTickets->pluck('id')->all();
+        $pendingTransferTicketIds = $ticketIds !== []
+            ? DB::table('ticket_transfers')
+                ->whereIn('ticket_id', $ticketIds)
+                ->where('status', 'PENDING')
+                ->where('expires_at', '>', $now)
+                ->pluck('ticket_id')
+                ->flip()
+            : collect();
+
+        $tickets = $rawTickets->groupBy('order_reference')->map(function ($orderTickets) use ($userId, $now, $pendingTransferTicketIds): array {
+            $first = $orderTickets->first();
+            $totalCount = $orderTickets->count();
+            $typeCounts = $orderTickets->groupBy('ticket_type_name')->map->count();
+            $typesSummary = $typeCounts->map(fn ($cnt, $name) => $totalCount > 1 ? "{$name} ({$cnt}x)" : $name)->implode(', ');
+
+            $hasActive = $orderTickets->contains('ticket_status', 'ACTIVE');
+            $hasUsed = $orderTickets->contains('ticket_status', 'USED');
+            $hasPendingTransfer = $orderTickets->contains(fn ($t): bool => $pendingTransferTicketIds->has($t->id));
+            $ticketGroupStatus = $hasActive ? 'ACTIVE' : ($hasUsed ? 'USED' : 'CANCELLED');
+            $isEventEnded = Carbon::parse($first->ends_at)->lessThan($now);
+
+            $startsAt = Carbon::parse($first->starts_at)
+                ->timezone(config('app.timezone'))
+                ->locale('id');
+
+            $location = $first->venue_name
+                ?: ($first->event_type === 'ONLINE' ? 'Online Event' : 'Lokasi Diumumkan');
+
+            return [
+                'id' => $first->id,
+                'orderReference' => $first->order_reference,
+                'isTransferredIn' => $first->order_buyer_id !== $userId,
+                'status' => $ticketGroupStatus,
+                'hasPendingTransfer' => $hasPendingTransfer,
+                'isHistory' => $ticketGroupStatus !== 'ACTIVE' || $isEventEnded,
+                'quantity' => $totalCount,
+                'ticketType' => $typesSummary ?: $first->ticket_type_name,
+                'eventTitle' => $first->event_title,
+                'eventDateShort' => $startsAt->translatedFormat('d M Y, H:i').' WIB',
+                'eventLocation' => $location,
+                'eventCity' => $first->event_city ?: '',
+            ];
+        })->values();
+
+        $incomingTransfers = $user->hasVerifiedEmail()
+            ? DB::table('ticket_transfers')
+                ->join('tickets', 'tickets.id', '=', 'ticket_transfers.ticket_id')
+                ->join('orders', 'orders.id', '=', 'tickets.order_id')
+                ->join('events', 'events.id', '=', 'orders.event_id')
+                ->join('users as senders', 'senders.id', '=', 'ticket_transfers.from_user_id')
+                ->whereRaw('LOWER(ticket_transfers.recipient_email) = ?', [mb_strtolower($user->email)])
+                ->where('ticket_transfers.status', 'PENDING')
+                ->where('ticket_transfers.expires_at', '>', $now)
+                ->orderByDesc('ticket_transfers.created_at')
+                ->select(
+                    'ticket_transfers.id',
+                    'ticket_transfers.token',
+                    'ticket_transfers.expires_at',
+                    'senders.name as sender_name',
+                    'events.title as event_title',
+                    'events.starts_at as event_starts_at'
+                )
+                ->get()
+                ->map(fn ($row): array => [
+                    'id' => $row->id,
+                    'token' => $row->token,
+                    'senderName' => $row->sender_name,
+                    'eventTitle' => $row->event_title,
+                    'eventDate' => Carbon::parse($row->event_starts_at)
+                        ->timezone(config('app.timezone'))
+                        ->locale('id')
+                        ->translatedFormat('d M Y, H:i').' WIB',
+                    'expiresAtFormatted' => Carbon::parse($row->expires_at)
+                        ->timezone(config('app.timezone'))
+                        ->locale('id')
+                        ->translatedFormat('d M Y, H:i').' WIB',
+                ])
+                ->values()
+            : collect();
+
+        return Inertia::render('Ticket/Index', [
+            'tickets' => $tickets,
+            'incomingTransfers' => $incomingTransfers,
+        ]);
+    }
+
+    /**
      * Tampilkan halaman detail tiket yang dimiliki pengguna beserta QR code dan opsi transfer tiket.
      */
     public function show(Request $request, string $orderReference): Response|RedirectResponse

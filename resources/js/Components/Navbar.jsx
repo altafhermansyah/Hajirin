@@ -115,16 +115,17 @@ export default function Navbar({
                 Lewati ke konten utama
             </a>
 
-            <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+            <header className="hajirin-top-nav sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
                 <nav
                     aria-label="Navigasi utama"
-                    className="px-3 h-16 sm:px-8 lg:px-10 flex items-center justify-between gap-2 sm:gap-3"
+                    className="px-3 h-16 sm:px-6 lg:px-10 flex items-center justify-between gap-2 sm:gap-3"
                 >
-                    <div className="flex items-center gap-6 sm:gap-8 shrink-0">
+                    <div className="flex items-center gap-5 lg:gap-8 shrink-0">
                         <Link
                             href="/"
                             prefetch
-                            className="flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+                            viewTransition
+                            className="flex items-center gap-2 rounded-lg shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
                             aria-label="Beranda Hajirin"
                         >
                             <img
@@ -137,7 +138,7 @@ export default function Navbar({
                             </span>
                         </Link>
 
-                        <div className="hidden gap-6 text-sm font-medium text-slate-600 md:flex">
+                        <div className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-slate-600 whitespace-nowrap shrink-0">
                             <Link
                                 href="/#event-unggulan"
                                 aria-current={activeLink === 'jelajah' ? 'page' : undefined}
@@ -152,6 +153,7 @@ export default function Navbar({
                             <Link
                                 href="/kategori"
                                 prefetch
+                                viewTransition
                                 aria-current={activeLink === 'kategori' ? 'page' : undefined}
                                 className={`transition-colors hover:text-slate-900 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${
                                     activeLink === 'kategori'
@@ -161,14 +163,29 @@ export default function Navbar({
                             >
                                 Kategori
                             </Link>
+                            {user && user.role === 'USER' && (
+                                <Link
+                                    href="/my-tickets"
+                                    prefetch
+                                    viewTransition
+                                    aria-current={activeLink === 'tiket' ? 'page' : undefined}
+                                    className={`transition-colors hover:text-slate-900 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${
+                                        activeLink === 'tiket'
+                                            ? 'text-brand-blue font-semibold underline decoration-2 underline-offset-4'
+                                            : ''
+                                    }`}
+                                >
+                                    Tiket Saya
+                                </Link>
+                            )}
                         </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 justify-end max-w-2xl min-w-0">
-                        {/* Inline search on sm+ screens */}
+                        {/* Inline search on lg+ desktop screens so tablet (768px) nav links never collide */}
                         <form
                             onSubmit={handleSearchSubmit}
-                            className="hidden sm:block relative sm:w-56 md:w-64 lg:w-72"
+                            className="hidden lg:block relative lg:w-56 xl:w-72"
                         >
                             <button
                                 type="submit"
@@ -198,14 +215,14 @@ export default function Navbar({
                             )}
                         </form>
 
-                        {/* Compact search trigger on mobile (< 640px) */}
+                        {/* Compact search trigger on mobile & tablet (< 1024px) */}
                         <button
                             type="button"
                             onClick={() => setIsMobileSearchOpen((prev) => !prev)}
                             aria-expanded={isMobileSearchOpen}
                             aria-controls="mobile-navbar-search"
                             aria-label={isMobileSearchOpen ? 'Tutup pencarian' : 'Cari Event'}
-                            className="sm:hidden inline-flex size-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue transition cursor-pointer shrink-0"
+                            className="lg:hidden inline-flex size-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue transition cursor-pointer shrink-0"
                         >
                             {isMobileSearchOpen ? (
                                 <X className="size-4.5" aria-hidden="true" />
@@ -271,11 +288,11 @@ export default function Navbar({
                     </div>
                 </nav>
 
-                {/* Expandable full-width mobile search bar */}
+                {/* Expandable full-width search bar for mobile & tablet (< 1024px) */}
                 {isMobileSearchOpen && (
                     <div
                         id="mobile-navbar-search"
-                        className="sm:hidden border-t border-slate-100 bg-white px-3 py-2.5"
+                        className="lg:hidden border-t border-slate-100 bg-white px-3 sm:px-6 py-2.5"
                     >
                         <form onSubmit={handleSearchSubmit} className="relative flex items-center gap-2">
                             <div className="relative flex-1">

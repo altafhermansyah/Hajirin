@@ -290,10 +290,10 @@ export default function Checkout({
                                     Lihat Invoice Transaksi
                                 </Link>
                                 <Link
-                                    href="/dashboard#tiket"
+                                    href="/my-tickets"
                                     className={buttonClass('outline', 'md', 'w-full')}
                                 >
-                                    Dashboard Tiket
+                                    Tiket Saya
                                 </Link>
                             </div>
                             <Button

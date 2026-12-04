@@ -46,11 +46,11 @@ export default function Dashboard({ auth, dashboard }) {
         }
         if (typeof window !== 'undefined') {
             const hash = window.location.hash.replace('#', '');
-            if (['tiket', 'bookmark', 'pesanan', 'profil'].includes(hash)) {
+            if (['profil', 'pesanan', 'bookmark'].includes(hash)) {
                 return hash;
             }
         }
-        return 'tiket';
+        return 'profil';
     };
 
     const [activeTab, setActiveTab] = useState(getInitialTab);
@@ -68,10 +68,15 @@ export default function Dashboard({ auth, dashboard }) {
     useEffect(() => {
         const handleHashChange = () => {
             const hash = window.location.hash.replace('#', '');
-            if (['tiket', 'bookmark', 'pesanan', 'profil'].includes(hash)) {
+            if (hash === 'tiket') {
+                router.visit('/my-tickets', { replace: true });
+                return;
+            }
+            if (['profil', 'pesanan', 'bookmark'].includes(hash)) {
                 setActiveTab(hash);
             }
         };
+        handleHashChange();
         window.addEventListener('hashchange', handleHashChange);
         return () => window.removeEventListener('hashchange', handleHashChange);
     }, []);
@@ -88,8 +93,6 @@ export default function Dashboard({ auth, dashboard }) {
         };
     }, []);
 
-    const myTickets = dashboard.myTickets || [];
-    const incomingTransfers = dashboard.incomingTransfers || [];
     const bookmarkedEvents = dashboard.bookmarkedEvents || [];
     const recentOrders = dashboard.recentOrders || [];
 
@@ -148,10 +151,9 @@ export default function Dashboard({ auth, dashboard }) {
     };
 
     const tabs = [
-        { key: 'tiket', label: 'Tiket Saya', shortLabel: 'Tiket', count: myTickets.length },
-        { key: 'bookmark', label: 'Event Disimpan', shortLabel: 'Simpan', count: bookmarkedEvents.length },
-        { key: 'pesanan', label: 'Riwayat Pesanan', shortLabel: 'Pesanan', count: dashboard.orderCount || 0 },
         { key: 'profil', label: 'Pengaturan Profil', shortLabel: 'Profil', count: null },
+        { key: 'pesanan', label: 'Riwayat Pesanan', shortLabel: 'Pesanan', count: dashboard.orderCount || 0 },
+        { key: 'bookmark', label: 'Event Disimpan', shortLabel: 'Simpan', count: bookmarkedEvents.length },
     ];
 
     return (
@@ -235,7 +237,7 @@ export default function Dashboard({ auth, dashboard }) {
                                 Akun &amp; Profil Saya
                             </h1>
                             <p className="text-sm text-slate-500 mt-1">
-                                Kelola tiket acara, event tersimpan, riwayat pesanan, dan pengaturan profil Anda.
+                                Kelola pengaturan profil, riwayat pesanan, dan event tersimpan Anda.
                             </p>
                         </div>
 
@@ -258,160 +260,7 @@ export default function Dashboard({ auth, dashboard }) {
                         />
                     </div>
 
-                    {/* TAB 1: E-TIKET SAYA */}
-                    {activeTab === 'tiket' && (
-                        <div className="space-y-5">
-                            {/* Undangan Transfer Tiket Masuk */}
-                            {incomingTransfers.length > 0 && (
-                                <Card className="p-5 border-blue-200 bg-blue-50/60 space-y-3">
-                                    <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                                        <Send className="size-4 text-brand-blue" aria-hidden="true" />
-                                        <span>
-                                            Ada {incomingTransfers.length} Transfer E-Tiket Menunggu Klaim
-                                        </span>
-                                    </div>
-                                    <div className="space-y-2.5">
-                                        {incomingTransfers.map((tr) => (
-                                            <div
-                                                key={tr.id}
-                                                className="rounded-lg border border-blue-200/80 bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                                            >
-                                                <div className="text-xs space-y-0.5">
-                                                    <p className="font-semibold text-slate-900">
-                                                        {tr.eventTitle}
-                                                    </p>
-                                                    <p className="text-slate-500">
-                                                        Dari <strong>{tr.senderName}</strong> · Berlaku hingga{' '}
-                                                        {tr.expiresAtFormatted}
-                                                    </p>
-                                                </div>
-                                                <Link
-                                                    href={`/ticket-transfers/${tr.token}`}
-                                                    className={buttonClass('primary', 'sm', 'shrink-0')}
-                                                >
-                                                    <span>Klaim Tiket</span>
-                                                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                                                </Link>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </Card>
-                            )}
-
-                            {myTickets.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                    {myTickets.map((ticket) => (
-                                        <Card
-                                            as="article"
-                                            key={ticket.id || ticket.orderReference}
-                                            className="p-5 flex flex-col justify-between hover:border-slate-300 transition-colors"
-                                        >
-                                            <div>
-                                                <div className="mb-3.5 pb-3 border-b border-slate-100 flex items-start justify-between gap-2">
-                                                    <h2 className="font-semibold text-base text-slate-900 line-clamp-2 leading-snug">
-                                                        {ticket.eventTitle}
-                                                    </h2>
-                                                    <div className="flex items-center gap-1.5 shrink-0">
-                                                        {ticket.status === 'CANCELLED' && (
-                                                            <StatusBadge
-                                                                tone="danger"
-                                                                label="Dibatalkan"
-                                                            />
-                                                        )}
-                                                        {ticket.status === 'USED' && (
-                                                            <StatusBadge
-                                                                tone="info"
-                                                                label="Sudah Check-in"
-                                                            />
-                                                        )}
-                                                        {ticket.isTransferredIn && (
-                                                            <NeutralTag>Tiket Transfer</NeutralTag>
-                                                        )}
-                                                    </div>
-                                                </div>
-
-                                                <div className="flex items-start gap-4 mb-4">
-                                                    <img
-                                                        src={ticket.banner}
-                                                        alt={ticket.eventTitle}
-                                                        loading="lazy"
-                                                        decoding="async"
-                                                        className="size-20 rounded-lg object-cover shrink-0 border border-slate-200 bg-slate-100"
-                                                    />
-                                                    <div className="min-w-0 flex-1 space-y-2">
-                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                            <NeutralTag>{ticket.ticketType}</NeutralTag>
-                                                            <NeutralTag className="tabular-nums">
-                                                                {ticket.quantity} Tiket
-                                                            </NeutralTag>
-                                                        </div>
-
-                                                        <div className="space-y-1 text-xs text-slate-600">
-                                                            <p className="flex items-center gap-1.5 tabular-nums">
-                                                                <CalendarDays
-                                                                    className="size-3.5 text-slate-400 shrink-0"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                <span>{ticket.eventDate}</span>
-                                                            </p>
-                                                            <p className="flex items-center gap-1.5">
-                                                                <MapPin
-                                                                    className="size-3.5 text-slate-400 shrink-0"
-                                                                    aria-hidden="true"
-                                                                />
-                                                                <span className="truncate">
-                                                                    {ticket.eventLocation}
-                                                                </span>
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div className="pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
-                                                <div>
-                                                    <p className="text-xs text-slate-400">No. Referensi</p>
-                                                    <p className="font-mono text-xs sm:text-sm font-semibold text-slate-900">
-                                                        {ticket.orderReference}
-                                                    </p>
-                                                </div>
-
-                                                <Link
-                                                    href={`/my-tickets/${ticket.orderReference}`}
-                                                    className={buttonClass('primary', 'sm')}
-                                                >
-                                                    <QrCode className="size-3.5" aria-hidden="true" />
-                                                    <span>Buka E-Tiket</span>
-                                                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                                                </Link>
-                                            </div>
-                                        </Card>
-                                    ))}
-                                </div>
-                            ) : (
-                                <Card className="p-10 text-center border-dashed">
-                                    <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500">
-                                        <Ticket className="size-6" aria-hidden="true" />
-                                    </div>
-                                    <h2 className="text-base font-semibold text-slate-900">
-                                        Belum Ada E-Tiket Aktif
-                                    </h2>
-                                    <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
-                                        Tiket dari acara yang berhasil kamu pesan atau terima via transfer akan tersimpan dan siap dipindai di sini.
-                                    </p>
-                                    <Link
-                                        href="/#event-unggulan"
-                                        className={buttonClass('primary', 'md', 'mt-5')}
-                                    >
-                                        <span>Jelajahi Event</span>
-                                        <ArrowRight className="size-4" aria-hidden="true" />
-                                    </Link>
-                                </Card>
-                            )}
-                        </div>
-                    )}
-
-                    {/* TAB 2: EVENT DISIMPAN (BOOKMARK) */}
+                    {/* TAB: EVENT DISIMPAN (BOOKMARK) */}
                     {activeTab === 'bookmark' && (
                         <div className="space-y-5">
                             {bookmarkedEvents.length > 0 ? (

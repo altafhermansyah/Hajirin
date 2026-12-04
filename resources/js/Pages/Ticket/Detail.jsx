@@ -139,7 +139,8 @@ export default function TicketDetail({ auth, order = {}, event = {}, tickets = [
                     {/* Header Navigasi & Aksi Cetak */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
                         <Link
-                            href="/dashboard#tiket"
+                            href="/my-tickets"
+                            viewTransition
                             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition"
                         >
                             <ArrowLeft className="size-4" aria-hidden="true" />

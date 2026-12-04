@@ -174,7 +174,7 @@ export default function AcceptTransfer({
                                             href={
                                                 orderReference
                                                     ? `/my-tickets/${orderReference}`
-                                                    : '/dashboard#tiket'
+                                                    : '/my-tickets'
                                             }
                                             className={buttonClass('primary', 'md')}
                                         >
