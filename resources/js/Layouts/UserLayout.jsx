@@ -75,9 +75,7 @@ export default function UserLayout({
                 />
             </div>
 
-            <div key={currentPath} className="hajirin-page-enter flex-1 flex flex-col">
-                {children}
-            </div>
+            {children}
 
             {showFooter && (
                 <footer className="print:hidden border-t border-slate-200 bg-white py-6 px-4 sm:px-8 text-xs text-slate-500 mt-auto">
