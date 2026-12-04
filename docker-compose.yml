@@ -31,7 +31,7 @@ services:
       - hajirin
 
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     container_name: hajirin-db
     restart: unless-stopped
     environment:
@@ -39,7 +39,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME:-hajirin}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD harus diisi di .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-hajirin} -d ${DB_DATABASE:-hajirin}"]
       interval: 5s
