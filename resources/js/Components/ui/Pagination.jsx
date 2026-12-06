@@ -12,6 +12,16 @@ function formatLabel(label) {
     return cleaned;
 }
 
+function toRelativePaginationHref(rawUrl) {
+    if (!rawUrl) return null;
+    try {
+        const parsed = new URL(rawUrl, typeof window !== 'undefined' ? window.location.origin : 'https://hajirin.com');
+        return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    } catch {
+        return rawUrl;
+    }
+}
+
 /**
  * Safe Inertia pagination bar (no dangerouslySetInnerHTML, consistent tabular summary).
  */
@@ -58,10 +68,12 @@ export function Pagination({
                         );
                     }
 
+                    const href = toRelativePaginationHref(link.url);
+
                     return (
                         <Link
                             key={`${text}-${index}`}
-                            href={link.url}
+                            href={href}
                             preserveScroll
                             preserveState
                             aria-current={link.active ? 'page' : undefined}
