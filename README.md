@@ -1,30 +1,33 @@
 # Hajirin - Integrated Event Management & E-Ticketing System
 
-**Hajirin** adalah platform manajemen event dan e-ticketing berbasis web menggunakan **Laravel 13**, **PostgreSQL 18**, dan **Inertia.js v3 + React 19**. Aplikasi ini mengintegrasikan katalog event publik (dengan optimasi SEO, Open Graph, dan GEO), autentikasi email OTP & Google OAuth 2.0, pemesanan tiket digital QR Code, transfer tiket antar pengguna, manajemen acara & check-in oleh Event Organizer (EO) serta Staff, kepatuhan perlindungan data pribadi (UU PDP), hingga moderasi, log audit, dan pelaporan keuangan oleh Administrator.
+**Hajirin** adalah platform manajemen event dan e-ticketing berbasis web yang dibangun menggunakan **Laravel 13**, **PostgreSQL 18**, dan **Inertia.js v3 + React 19**, serta berjalan di production pada **[https://hajirin.com](https://hajirin.com)** menggunakan **Docker Compose** (Google Cloud Compute Engine + Cloudflare).
+
+Aplikasi ini mengintegrasikan katalog event publik (dengan optimasi SEO, Open Graph, dan GEO), autentikasi email OTP & Google OAuth 2.0, pembayaran **Midtrans Snap Sandbox** (QRIS, Virtual Account, E-Wallet, Kartu), e-tiket digital QR Code (cetak PDF & ekspor PNG), struk thermal digital, transfer tiket antar pengguna, manajemen acara & check-in oleh Event Organizer (EO) serta Staff, hingga moderasi, log audit keamanan, dan pelaporan keuangan oleh Administrator.
 
 ---
 
 ## Stack Teknologi
 
-- **Backend:** Laravel 13 (PHP 8.3 / 8.4+ dengan ekstensi `pdo_pgsql`, `pgsql`, `gd` WebP, `exif`)
+- **Backend:** Laravel 13 (PHP 8.4 dengan ekstensi `pdo_pgsql`, `pgsql`, `gd` WebP, `intl`, `zip`, `bcmath`, `pcntl`, `opcache`)
 - **Database:** PostgreSQL 18+ (memanfaatkan `uuidv7()`, `ENUM`, `CHECK` constraints, partial unique indexes, dan `JSONB`)
-- **Frontend:** React 19, Inertia.js v3, Tailwind CSS v4, Vite 8, Lucide Icons, `jsqr` (fallback kamera QR)
-- **Autentikasi & Email:** Session Auth + Verifikasi OTP 6-Digit, Reset Sandi via Email, Google OAuth 2.0 (PKCE S256), Queued Mailables (`database` queue)
+- **Frontend:** React 19, Inertia.js v3 (dengan View Transitions API), Tailwind CSS v4, Vite 8, Lucide Icons, `jsqr` (fallback kamera QR)
+- **Pembayaran:** Midtrans Snap Sandbox API (QRIS, VA, E-Wallet, Kartu) dengan webhook terverifikasi signature (`POST /webhooks/midtrans`) serta fallback mode simulasi lokal
+- **Autentikasi, Email & Keamanan:** Session Auth + Verifikasi OTP 6-Digit, Kebijakan Kata Sandi Kuat, Reset Sandi via Email, Google OAuth 2.0 (PKCE S256), `SecurityHeaders` middleware, Queued Mailables (`database` queue)
 - **SEO & GEO:** Server-rendered Meta/Open Graph/Twitter Cards, Schema.org JSON-LD (`Organization`, `WebSite`, `Event`, `Offer`, `BreadcrumbList`), dynamic `/robots.txt`, `/sitemap.xml`, dan `/llms.txt`
+- **Containerization & Deployment:** Multi-stage `Dockerfile` (Node 22 -> PHP 8.4-FPM -> Nginx 1.27 Alpine), `docker-compose.yml` (5 service), Google Cloud Compute Engine (Jakarta), Cloudflare Proxy & DNS
 - **Testing & Code Quality:** PHPUnit 12, Laravel Pint
-- **Version Control:** Git & GitHub
 
 ---
 
 ## Tim Pengembang & Pembagian Peran (Kelompok 3)
 
-Pembagian tanggung jawab utama dilakukan berdasarkan sisi peran (*Admin*, *Event Organizer*, dan *User/Guest*), dengan pemetaan Master (M1–M3) dan Transaksi (T1–T5) yang terkait pada masing-masing sisi:
+Pembagian tanggung jawab utama dilakukan berdasarkan sisi peran (*Admin*, *Event Organizer*, dan *User/Guest*), dengan pemetaan Master (M1-M3) dan Transaksi (T1-T5) yang terkait pada masing-masing sisi:
 
 | Nama | NIM | Peran | Master / Transaksi | Bagian yang Dikerjakan |
 | :--- | :--- | :--- | :--- | :--- |
 | **Altaf Muhammad Hermansyah** | 434251001 | Ketua - Sisi Admin & Repository | M1 Pengguna, M3 Kategori, T2/T3/T5 (Moderasi) | Pengelolaan repository & RBAC (`roles`), Dashboard Admin, CRUD Pengguna & Kategori, Verifikasi EO, Moderasi Event, Manajemen Pesanan/Tiket/Refund, Check-In Scanner Admin, Log Audit Keamanan, Laporan Keuangan & Export PDF |
 | **Shobiburrahmat Al Fahruz Zabad** | 434251003 | Anggota - Sisi Event Organizer (EO) | M2 Event & Tiket, T3/T4/T5 (Operasional EO) | Dashboard EO, CRUD Event & Jenis/Harga Tiket, Pengajuan Review & Pembatalan Event, Broadcast Pengumuman, Manajemen Staff Check-in, Daftar Peserta & Export CSV, Check-In Scanner QR Kamera/Manual, Profil Organisasi EO |
-| **Ahmad Maulana Nugroho** | 434251014 | Anggota - Sisi User & Guest | T1 Checkout Tiket, T2 (Pengajuan EO) | Beranda, Katalog & Filter Kategori, Event Terdekat, Detail Event, Checkout & E-Tiket QR, Transfer Tiket, Dashboard Peserta, Detail Invoice & Refund, Bookmark Event, Notifikasi In-App, Profil, Privasi UU PDP & Pengajuan EO |
+| **Ahmad Maulana Nugroho** | 434251014 | Anggota - Sisi User & Guest | T1 Checkout Tiket, T2 (Pengajuan EO) | Beranda, Katalog & Filter Kategori, Event Terdekat, Detail Event, Checkout Midtrans & E-Tiket QR (`/my-tickets`), Ekspor PNG/PDF & Struk Thermal, Transfer Tiket, Akun & Profil (`/dashboard`), Detail Invoice & Refund, Bookmark, Notifikasi In-App, Pengajuan EO |
 
 ---
 
@@ -36,13 +39,13 @@ Pembagian tanggung jawab utama dilakukan berdasarkan sisi peran (*Admin*, *Event
 3. **M3 - Kategori Event (`categories`)**: CRUD lengkap oleh Admin (`/admin/categories`), auto-slug, pencarian, pengurutan, pagination, dan pencegahan hapus jika masih digunakan oleh `events`.
 
 ### Lima Transaksi Inti & Fitur Lanjutan
-1. **T1 - Pemesanan / Checkout Tiket (`orders`, `order_items`, `tickets`, `payments`)**: Transaksi atomik dalam `DB::transaction()` dengan `idempotency_key`, penguncian kuota (`lockForUpdate()`), jendela pembayaran 15 menit (auto-expire via scheduler), dan penerbitan e-tiket QR.
-2. **T2 - Pengajuan & Verifikasi Akun EO (`eo_applications`)**: Alur dua role (`USER` mengunggah dokumen verifikasi privat → `ADMIN` meninjau & menyetujui/menolak). Persetujuan memperbarui `users.role` & `users.role_id` menjadi `EO`.
-3. **T3 - Pengajuan & Moderasi Publikasi Event (`events`)**: Alur moderasi `DRAFT` → `PENDING_REVIEW` → `PUBLISHED`/`REJECTED`, serta sinkronisasi status `ONGOING`/`COMPLETED` otomatis via scheduler.
+1. **T1 - Pemesanan / Checkout Tiket (`orders`, `order_items`, `tickets`, `payments`)**: Transaksi atomik dalam `DB::transaction()` dengan `idempotency_key`, penguncian kuota (`lockForUpdate()`), pembayaran via **Midtrans Snap Sandbox** + sinkronisasi/webhook, jendela pembayaran 15 menit (auto-expire via scheduler), struk thermal (`ReceiptPrinter`), dan penerbitan e-tiket QR (`TicketCard`).
+2. **T2 - Pengajuan & Verifikasi Akun EO (`eo_applications`)**: Alur dua role (`USER` mengunggah dokumen verifikasi privat -> `ADMIN` meninjau & menyetujui/menolak). Persetujuan memperbarui `users.role` & `users.role_id` menjadi `EO`.
+3. **T3 - Pengajuan & Moderasi Publikasi Event (`events`)**: Alur moderasi `DRAFT` -> `PENDING_REVIEW` -> `PUBLISHED`/`REJECTED`, penyembunyian otomatis event yang sudah berakhir dari katalog publik, serta sinkronisasi status `ONGOING`/`COMPLETED` otomatis via scheduler.
 4. **T4 - Check-In Tiket Peserta (`tickets`, `event_staff`)**: Validasi kode QR (kamera `BarcodeDetector` + fallback `jsqr`, scanner USB/manual, atau pencarian nama) oleh EO, Staff Event, maupun Admin dalam transaksi atomik.
 5. **T5 - Pembatalan Event & Pengembalian Dana (`events`, `refunds`)**: Pembatalan event dengan notifikasi email/in-app otomatis (queued job) dan moderasi pengajuan refund oleh Admin (`APPROVED`/`REJECTED`).
-6. **Transfer E-Tiket (`ticket_transfers`)**: Transfer kepemilikan e-tiket aktif antar pengguna dengan kode unik 6 karakter, rotasi kode QR otomatis, dan batas percobaan.
-7. **Kepatuhan UU PDP & Audit Keamanan (`audit_logs`)**: Ekspor data pribadi (JSON), hapus akun mandiri (*hard delete* / *PII scrubbing* termasuk dokumen KTP EO), preferensi opt-out email broadcast, persetujuan syarat ketentuan (`terms_accepted_at`), penghapusan otomatis dokumen EO kedaluwarsa (`hajirin:purge-eo-documents`), dan halaman Log Audit Admin (`/admin/audit-logs`).
+6. **Halaman E-Tiket Khusus & Transfer Tiket (`/my-tickets`, `ticket_transfers`)**: Daftar e-tiket aktif & riwayat bergaya kartu stub perforasi ringkas, halaman detail e-tiket dengan QR Code, cetak **PDF** bergaya boarding pass, unduh gambar **PNG** resolusi tinggi (2x Retina Canvas), serta transfer kepemilikan tiket dengan kode unik 6 karakter dan rotasi QR otomatis.
+7. **Pengaturan Akun & Audit Keamanan (`/dashboard`, `audit_logs`)**: Pengaturan profil, riwayat pesanan, event disimpan, ekspor data akun (JSON), hapus akun mandiri, preferensi opt-out email broadcast, dan halaman Log Audit Admin (`/admin/audit-logs`).
 8. **Laporan & Rekap (Query Builder)**: Laporan keuangan & komisi platform (`/admin/reports`, cetak PDF) serta laporan penjualan & kehadiran peserta EO (`/eo/dashboard`, `/eo/attendees`, export CSV).
 
 ---
@@ -152,6 +155,7 @@ erDiagram
         varchar venue_name
         timestamptz starts_at
         timestamptz ends_at
+        timestamptz reminder_h1_sent_at
         varchar status
         uuid reviewed_by FK
     }
@@ -231,6 +235,11 @@ erDiagram
         varchar method
         varchar status
         numeric amount
+        text snap_token
+        text snap_redirect_url
+        varchar gateway_transaction_id
+        varchar gateway_payment_type
+        varchar gateway_status
         timestamptz paid_at
     }
     refunds {
@@ -285,16 +294,50 @@ erDiagram
 ### Tabel Infrastruktur Laravel
 - `sessions`: penyimpanan sesi pengguna (`SESSION_DRIVER=database`, mendukung pencabutan sesi instan saat akun di-suspend)
 - `cache` & `cache_locks`: penyimpanan cache bersama (`CACHE_STORE=database`, termasuk cache counter moderasi Admin, sitemap, dan `/llms.txt`)
-- `jobs`, `job_batches`, `failed_jobs`: antrean background (`QUEUE_CONNECTION=database`) untuk pengiriman seluruh email transaksional (OTP, e-tiket, transfer, refund, broadcast, pembatalan event)
+- `jobs`, `job_batches`, `failed_jobs`: antrean background (`QUEUE_CONNECTION=database`) untuk pengiriman seluruh email transaksional (OTP, e-tiket, pengingat H-1, transfer, refund, broadcast, pembatalan event)
 
 ---
 
-## Panduan Instalasi & Menjalankan Aplikasi
+## Arsitektur Deployment Production (Docker Compose + GCP)
+
+Produksi Hajirin berjalan di **Google Cloud Compute Engine** (Ubuntu 24.04 LTS, region `asia-southeast2` Jakarta) di belakang **Cloudflare** dengan orkestrasi **Docker Compose** (`Dockerfile` 3-stage + `docker-compose.yml` 5 service):
+
+1. **`hajirin-nginx` (`nginx:1.27-alpine`)**: Web server & reverse proxy (ekspos port `80`), menyajikan aset hasil build Vite (`/build/`) dan file upload (`/storage/` secara read-only), lalu meneruskan request PHP ke `app:9000`.
+2. **`hajirin-app` (`php:8.4-fpm-bookworm`)**: Runtime Laravel 13 + OPcache production.
+3. **`hajirin-db` (`postgres:18-alpine`)**: Database PostgreSQL 18 dengan volume persisten `hajirin_pgdata` dan healthcheck `pg_isready` (terisolasi di internal bridge network `hajirin`, tidak terekspos ke publik).
+4. **`hajirin-queue`**: Worker `php artisan queue:work` untuk memproses antrean email dan notifikasi secara asinkron.
+5. **`hajirin-scheduler`**: Menjalankan `php artisan schedule:work` untuk seluruh tugas terjadwal aplikasi.
+
+### Menjalankan dengan Docker Compose
+
+```bash
+# 1. Clone repository dan siapkan .env production
+git clone https://github.com/altafhermansyah/Hajirin.git
+cd Hajirin
+cp .env.example .env
+
+# 2. Isi .env (DB_HOST=db, DB_PASSWORD, APP_URL, MAIL_*, GOOGLE_*, MIDTRANS_*)
+# 3. Build dan jalankan seluruh container
+docker compose up -d --build
+
+# 4. Generate APP_KEY (salin hasil ke APP_KEY di .env lalu docker compose up -d)
+docker compose exec app php artisan key:generate --show
+
+# 5. Migrasi, seeding, symlink storage, dan cache production
+docker compose exec app php artisan migrate --force
+docker compose exec app php artisan db:seed --force
+docker compose exec app php artisan storage:link
+docker compose exec app php artisan optimize
+```
+
+---
+
+## Panduan Instalasi Lokal (Development)
 
 ### Prasyarat
-- PHP >= 8.3 (disarankan 8.4) dengan ekstensi `pdo_pgsql`, `pgsql`, `gd` (dengan dukungan WebP & JPEG), `exif`, `mbstring`, `intl`
+- PHP >= 8.4 dengan ekstensi `pdo_pgsql`, `pgsql`, `gd` (dukungan WebP & JPEG), `mbstring`, `intl`, `zip`, `bcmath`
 - Composer >= 2.x
-- Node.js >= 20 & NPM
+- Node.js >= 22 & NPM
 - PostgreSQL >= 18 (wajib untuk fungsi bawaan `uuidv7()`)
 
 ### Langkah Instalasi
@@ -312,10 +355,11 @@ npm install
 cp .env.example .env
 php artisan key:generate
 
-# 4. Atur koneksi PostgreSQL, SMTP email, dan (opsional) Google OAuth di .env:
+# 4. Atur koneksi PostgreSQL, SMTP email, Google OAuth, dan Midtrans Sandbox di .env:
 #    DB_CONNECTION=pgsql, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD
 #    MAIL_MAILER=smtp, MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD
 #    GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI
+#    MIDTRANS_SERVER_KEY, MIDTRANS_CLIENT_KEY, MIDTRANS_IS_PRODUCTION=false
 #    Lalu jalankan migrasi, seeder, dan symlink storage:
 php artisan migrate --seed
 php artisan storage:link
@@ -331,9 +375,11 @@ composer run dev
 ```
 
 ### Tugas Terjadwal (Scheduler)
-Didefinisikan di `routes/console.php` dan aktif otomatis saat `php artisan schedule:work` (atau cron `schedule:run`) berjalan:
+Didefinisikan di `routes/console.php` dan aktif otomatis saat `php artisan schedule:work` (atau container `hajirin-scheduler`) berjalan:
 - `hajirin:expire-pending-orders` *(setiap menit)*: mengkedaluwarsakan pesanan `PENDING` lewat 15 menit & mengembalikan kuota tiket.
-- `hajirin:sync-event-statuses` *(setiap 5 menit)*: menyinkronkan status `PUBLISHED` → `ONGOING` → `COMPLETED`.
+- `hajirin:sync-event-statuses` *(setiap 5 menit)*: menyinkronkan status `PUBLISHED` -> `ONGOING` -> `COMPLETED`.
+- `hajirin:send-event-reminders` *(setiap jam)*: mengirim email pengingat H-1 (24 jam sebelum acara) kepada pemegang tiket aktif.
+- `hajirin:prune-stale-records` *(harian)*: membersihkan kode OTP, notifikasi lama, token reset sandi, dan transfer tiket yang sudah kedaluwarsa.
 - `hajirin:purge-eo-documents` *(harian)*: membersihkan berkas verifikasi EO yang melewati masa retensi & mencatatnya ke `audit_logs`.
 
 ### Menjalankan Pengujian Otomatis & Formatter
@@ -353,4 +399,4 @@ Setelah menjalankan `php artisan migrate --seed`, akun berikut siap digunakan un
 | :--- | :--- | :--- | :--- |
 | **Administrator (`ADMIN`)** | `admin@hajirin.com` | `password` | Dashboard Admin, Pengguna, Kategori, Event, EO, Pesanan, Tiket, Refund, Scanner, Laporan Keuangan, Log Audit |
 | **Event Organizer (`EO`)** | `eo@hajirin.com` | `password` | Dashboard EO, Kelola Event & Tiket, Broadcast, Staff Check-in, Daftar Peserta & CSV, Check-In QR, Profil EO |
-| **Peserta (`USER`)** | `peserta@hajirin.com` | `password` | Katalog Event, Checkout & E-Tiket QR, Transfer Tiket, Refund, Bookmark, Profil & Privasi UU PDP, Pengajuan EO |
+| **Peserta (`USER`)** | `peserta@hajirin.com` | `password` | Katalog Event, Checkout Midtrans & E-Tiket QR (`/my-tickets`), Transfer Tiket, Refund, Bookmark, Pengaturan Profil & Pengajuan EO |
